@@ -9,7 +9,7 @@ const NOW = 1_800_000_000;
 function signedInitData(fields) {
     const entries = Object.entries(fields);
     const checkString = entries
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
         .map(([key, value]) => `${key}=${value}`)
         .join('\n');
     const secretKey = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
@@ -31,8 +31,7 @@ test('accepts a valid, fresh Telegram initData payload', () => {
 });
 
 test('rejects an invalid signature', () => {
-    const initData = signedInitData({ auth_date: String(NOW) })
-        .replace('auth_date%3D', 'auth_date%3D');
+    const initData = signedInitData({ auth_date: String(NOW) });
     assert.throws(
         () => verifyTelegramInitData(`${initData}&user=%7B%22id%22%3A1%7D`, BOT_TOKEN, { now: NOW }),
         /signature is invalid/
