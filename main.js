@@ -45,49 +45,6 @@ if (!TELEGRAM_TOKEN) {
 if (!OWNER_ID || !/^\d+$/.test(String(OWNER_ID))) {
     throw new Error('OWNER_ID must be configured as your numeric Telegram user ID');
 }
-nst { Bot } = require('node-telegram-bot-api');
-const { run } = require('node-telegram-bot-api/node');
-const { TELEGRAM_TOKEN, OWNER_ID } = require('./config/env');
-const { initializeDatabase } = require('./lib/database');
-const { saveConnectedChannel, removeConnectedChannel } = require('./lib/channels-connected');
-const { startScheduledPostRunner } = require('./lib/scheduled-posts');
-const { startPlanNotificationRunner } = require('./lib/plan-notifications');
-const { isOwnerId } = require('./lib/owner');
-const {
-    help,
-    support: supportCommand,
-    adminStats,
-    addPlan,
-    removePlan,
-    owner,
-    addJetons
-} = require('./commands/admin');
-const {
-    start,
-    myProfile,
-    about,
-    developer,
-    support: supportMenu,
-    language,
-    pricing,
-    backToMain,
-    topUp,
-    myDashboard,
-    setLanguage,
-    referral
-} = require('./commands/start');
-const {
-    makePost: startPost,
-    scheduledPost,
-    cancelPost,
-    handleCallback,
-    handleMessage
-} = require('./commands/post');
-
-
-if (!TELEGRAM_TOKEN) {
-    throw new Error('TELEGRAM_TOKEN is missing in the environment');
-}
 
 const bot = new Bot(TELEGRAM_TOKEN);
 
