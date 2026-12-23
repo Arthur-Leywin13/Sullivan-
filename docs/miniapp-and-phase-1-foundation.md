@@ -1,0 +1,111 @@
+# Sullivan- — Mini App Design and Phase 1 Foundation
+
+## Product decisions
+
+- Access: Telegram Mini App only. No standalone public web application in V1.
+- AI: integrated and billed through Sullivan tokens/quotas.
+- Visual direction: Modern Tech; dark-first interface, high contrast, electric-blue accent, compact mobile-first navigation.
+- AI generation: one result per request. Users can edit or regenerate; no automatic publication.
+- AI provider: not selected yet. The implementation must use a provider adapter so the vendor can be changed without rewriting product logic.
+
+## Product structure
+
+Primary navigation:
+1. Overview
+2. AI Studio
+3. Posts
+4. Calendar
+5. Channels
+6. Analytics
+7. Subscription
+8. Settings
+
+Settings sections:
+- Account
+- Appearance
+- Language
+- AI preferences (tone, default language, length, emoji/hashtag preferences)
+- Notifications
+- Security and sessions
+- Privacy and account deletion
+
+The Mini App is opened from the Telegram bot. The backend must validate the raw Telegram Web App initData signature and auth_date. Client-side initDataUnsafe is display-only and must never be accepted as authentication proof.
+
+## Proposed visual system (initial direction, subject to visual review)
+
+- Base background: deep navy/charcoal (#0B1020)
+- Main surfaces: layered blue-black (#141B2D)
+- Primary accent: electric blue (#4F7CFF)
+- Secondary accent: cyan (#22D3EE), used sparingly
+- Text: near-white (#F4F7FF), muted slate for secondary information
+- Typography: Inter or Manrope; strong hierarchy, readable small-screen sizes
+- Components: 12–16px corner radius, subtle borders, restrained shadows, clear active/focus states
+- Layout: mobile-first, Telegram safe-area aware, bottom navigation for core destinations, settings accessible from profile/avatar
+
+## Current repository baseline (inspected)
+
+- Default branch: main
+- Runtime: Node.js, CommonJS
+- Existing bot entry: main.js
+- Existing bot workflows: commands/start.js, commands/post.js, commands/admin.js
+- Existing domain modules: channels, connected channels, users, referrals, plans, tokens, scheduled posts
+- ORM: Sequelize
+- Current database dialect: SQLite, configured in src/database.js using DATABASE_PATH
+- Existing models: User, Channel, Referral, ConnectedChannel, ScheduledPost
+- Existing CI: npm ci, npm run check, Docker build
+- Existing deployment config: Dockerfile + railway.json
+- No Mini App frontend, HTTP API, Telegram Web App authentication middleware, AI service, or PostgreSQL dialect is currently present in the inspected tree.
+
+## Phase 1 — audit and foundations
+
+### Findings to address
+
+1. SQLite is the only configured dialect. PostgreSQL support and a controlled migration path are prerequisites before introducing multiple long-running services.
+2. The current User model uses telegramId as its primary key. Preserve compatibility with existing bot code while designing API ownership and foreign-key relationships.
+3. ConnectedChannel uses telegramChatId as its primary key and stores ownerTelegramId. Every API query must scope records by the authenticated Telegram user; never trust an owner ID supplied by the client.
+4. Scheduled-post runner polls due records every 30 seconds and updates status after sending. Before running multiple workers, add atomic claiming/locking and retry/failure states to avoid duplicate publication.
+5. Token spending currently updates the User row directly. AI usage requires transactional debits, idempotency keys, usage records, and refunds on provider failure.
+6. The bot's existing post builder is in commands/post.js and is wired from main.js. Preserve it. commands/start.js also contains a separate makePost placeholder; do not mistake that placeholder for the active post builder.
+7. Existing plans and token rules are in config/pricing.js. Do not silently change FREE/PRO/BUSINESS entitlements or prices.
+8. Existing npm check validates syntax, but there are no meaningful automated integration tests for auth, permissions, billing, or scheduling yet.
+
+### Target service boundaries
+
+- miniapp: React + TypeScript + Vite static frontend, opened only inside Telegram in V1.
+- api: Node.js HTTP API, initially Express, responsible for Telegram initData verification, sessions, authorization, settings, posts, channels, AI requests and billing.
+- bot: existing Telegram bot; add a Mini App launch button/menu entry only after a public HTTPS URL exists.
+- worker: durable scheduled-post and notification processing. Keep single-worker execution until locking is implemented.
+- database: PostgreSQL through Sequelize; retain SQLite only for local compatibility if needed during transition.
+- AI adapter: provider-neutral interface with one configured provider, one output per request, usage/cost logging and token accounting.
+
+### Phase 1 work sequence
+
+1. Add a PostgreSQL-compatible Sequelize configuration while preserving SQLite local mode.
+2. Add explicit migrations and a backup/restore procedure; do not use sync({ alter: true }) in production.
+3. Add integration tests for existing bot models and core ownership rules.
+4. Define and test Telegram initData verification and API session creation.
+5. Add shared authorization helpers that scope every user-owned resource to the authenticated Telegram ID.
+6. Add transactional token ledger primitives before exposing AI billing.
+7. Add scheduler claiming/locking before enabling more than one worker.
+8. Add API health/readiness checks and CI coverage for the new packages.
+
+## Explicitly deferred
+
+- No AI vendor selection or API key.
+- No production database migration until a Railway PostgreSQL instance, backup, migration rehearsal and rollback plan are available.
+- No public browser login; Telegram-only authentication for V1.
+- No multi-provider AI UI; one provider adapter at a time.
+- No analytics promises beyond data Telegram actually exposes.
+- No automatic AI publication.
+- No deployment or production environment changes as part of this documentation-only foundation commit.
+
+## Acceptance criteria for Phase 1
+
+- Existing bot syntax checks and Docker build remain green.
+- SQLite local mode remains usable during the transition.
+- PostgreSQL can be configured without hard-coded credentials.
+- Migrations are repeatable and tested against a disposable database.
+- API authentication rejects invalid, expired and replayed Telegram initData.
+- User A cannot read or mutate User B's channels, posts, settings or token ledger.
+- Token debit/refund operations are atomic and idempotent.
+- Scheduled jobs cannot be claimed by two workers at once.
