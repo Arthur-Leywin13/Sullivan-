@@ -1,6 +1,6 @@
 const { Bot } = require('node-telegram-bot-api');
 const { run } = require('node-telegram-bot-api/node');
-const { TELEGRAM_TOKEN } = require('./config/env');
+const { TELEGRAM_TOKEN, OWNER_ID } = require('./config/env');
 const { initializeDatabase } = require('./lib/database');
 const { saveConnectedChannel, removeConnectedChannel } = require('./lib/channels-connected');
 const { startScheduledPostRunner } = require('./lib/scheduled-posts');
