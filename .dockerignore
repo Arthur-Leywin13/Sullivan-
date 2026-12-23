@@ -1,6 +1,12 @@
 node_modules
-npm debug.log
 .git
 .env
-.*sqlite
-database.sqlite*
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.sqlite-*
+data
