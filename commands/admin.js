@@ -271,8 +271,9 @@ async function refund(ctx) {
             PAYMENT_NOT_FOUND: 'Payment not found. Use /refunds to copy a valid payment ID.',
             PAYMENT_NOT_REFUNDABLE: 'This payment is not refundable or has already been refunded.',
             REFUND_ALREADY_PROCESSED: 'This payment is already being processed or has already been refunded.',
-            INSUFFICIENT_UNSPENT_TOKENS: 'Refund blocked: the user has already spent some of the purchased tokens.',
-            TELEGRAM_API_ERROR: 'Telegram rejected the refund. No tokens were removed.'
+            INSUFFICIENT_UNSPENT_TOKENS: 'Refund blocked: the user’s current token balance is lower than the pack amount. No refund was requested.',
+            TELEGRAM_API_ERROR: 'Telegram explicitly rejected the refund. The token balance was restored.',
+            TELEGRAM_RESPONSE_UNCERTAIN: 'Telegram’s response was unclear. The payment is held for admin review; do not retry this refund yet.'
         };
         await ctx.reply({ text: messages[error.code] || 'Refund failed. No refund confirmation was received; check the payment status before retrying.' });
         if (!messages[error.code]) console.error('Telegram Stars refund failed:', error);
