@@ -16,7 +16,9 @@ const {
     addPlan,
     removePlan,
     owner,
-    addJetons
+    addJetons,
+    refunds,
+    refund
 } = require('./commands/admin');
 const {
     start,
@@ -66,6 +68,8 @@ bot.command('removeplan', removePlan);
 bot.command('tarifs', (ctx) => pricing(ctx));
 bot.command('owner', owner);
 bot.command('addjetons', addJetons);
+bot.command('refunds', refunds);
+bot.command('refund', refund);
 bot.hears('˹ ᴍʏ ᴘʀᴏғɪʟᴇ ˼', myProfile);
 bot.hears('˹ ᴍᴀᴋᴇ ᴘᴏsᴛ ˼', startPost);
 bot.hears('˹ ᴀʙᴏᴜᴛ ˼', about);
