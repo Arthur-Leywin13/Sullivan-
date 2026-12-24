@@ -276,7 +276,7 @@ async function handleRequest(req, res) {
         }
 
         if (isPostCreation) {
-            const body = await readJsonBody(req, 12000);
+            const body = await readJsonBody(req, 100000);
             const text = typeof body.text === 'string' ? body.text.trim() : '';
             const channelTelegramId = typeof body.channelTelegramId === 'string' ? body.channelTelegramId : String(body.channelTelegramId || '');
             const immediate = body.mode === 'now';
