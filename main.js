@@ -2,6 +2,7 @@ const { Bot } = require('node-telegram-bot-api');
 const { run } = require('node-telegram-bot-api/node');
 const { TELEGRAM_TOKEN, OWNER_ID } = require('./config/env');
 const { initializeDatabase } = require('./lib/database');
+const { createApiServer } = require('./api/server');
 const { saveConnectedChannel, removeConnectedChannel } = require('./lib/channels-connected');
 const { startScheduledPostRunner } = require('./lib/scheduled-posts');
 const { startPlanNotificationRunner } = require('./lib/plan-notifications');
@@ -145,6 +146,12 @@ bot.catch((error) => {
 
 async function launch() {
     await initializeDatabase();
+    const apiServer = createApiServer();
+    await new Promise((resolve, reject) => {
+        apiServer.once('error', reject);
+        apiServer.listen(Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001), '0.0.0.0', resolve);
+    });
+    console.log(`Sullivan Mini App is listening on port ${process.env.MINIAPP_API_PORT || process.env.PORT || 3001}`);
     startScheduledPostRunner(bot.api);
     startPlanNotificationRunner(bot.api);
     await run(bot);
