@@ -30,7 +30,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.' };
+      const messages = { ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
       throw new Error(messages[data.error] || 'AI generation failed. Please try again.');
     }
     return data;
@@ -80,8 +80,12 @@
           : '<div class="empty">No channel connected yet. Add Sullivan as an administrator to a channel, then return here. Telegram will synchronize it automatically.</div>';
         content.innerHTML = addAction + list;
       } else {
-        content.innerHTML = items.length ? '<div class="data-list">' + items.map((item) =>
-          `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet. Create and schedule posts in the Sullivan Telegram bot.</div>';
+        const channelResult = await api('/api/channels');
+        const eligible = channelResult.channels.filter((channel) => channel.canPost);
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}">${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const list = items.length ? '<div class="data-list">' + items.map((item) =>
+          `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
+        content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
       }
       return;
     }
@@ -101,6 +105,28 @@
       content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
     });
   });
+  content.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'schedule-form') return;
+    event.preventDefault();
+    const status = document.getElementById('post-status');
+    const button = event.target.querySelector('button[type="submit"]');
+    const scheduledAt = new Date(document.getElementById('post-time').value);
+    button.disabled = true;
+    status.textContent = 'Saving scheduled post…';
+    try {
+      await apiPost('/api/posts', {
+        channelTelegramId: document.getElementById('post-channel').value,
+        text: document.getElementById('post-text').value,
+        scheduledAt: scheduledAt.toISOString()
+      });
+      status.textContent = 'Post scheduled successfully.';
+      await showView('posts');
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
   content.addEventListener('click', async (event) => {
     const generateButton = event.target.closest('#ai-generate');
     if (generateButton) {
