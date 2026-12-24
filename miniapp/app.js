@@ -99,7 +99,7 @@
       const items = view === 'channels' ? result.channels : result.posts;
       if (view === 'channels') {
         const botInfo = await api('/api/bot-info');
-        const addAction = `<div class="section-heading"><div><p class="eyebrow">TELEGRAM DESTINATIONS</p><h2>Connected channels</h2></div><a class="action-link" href="${escapeHtml(botInfo.addChannelUrl)}" target="_blank" rel="noopener">＋ Add channel</a></div>`;
+        const addAction = `<div class="section-heading"><div><p class="eyebrow">TELEGRAM DESTINATIONS</p><h2>Connected channels</h2></div><button type="button" class="action-link" data-open-telegram-url="${escapeHtml(botInfo.addChannelUrl)}">＋ Add channel</button></div>`;
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>${escapeHtml(item.name)}</strong><div class="notice">${item.username ? '@' + escapeHtml(item.username) : escapeHtml(item.telegramChatId)}</div></div><span class="channel-state">${item.canPost ? 'Posting enabled' : 'Check permissions'}</span></article>`).join('') + '</div>'
           : '<div class="empty">No channel connected yet. Add Sullivan as an administrator to a channel, then return here. Telegram will synchronize it automatically.</div>';
@@ -120,6 +120,18 @@
       const [me, packResult] = await Promise.all([api('/api/me'), api('/api/token-packs')]);
       const cards = packResult.packs.map((pack) => `<article class="metric token-pack"><p class="eyebrow">${escapeHtml(pack.name.toUpperCase())}</p><h2>${Number(pack.tokens).toLocaleString()} tokens</h2><strong>${pack.stars} ⭐</strong><button type="button" class="action-button" data-buy-pack="${escapeHtml(pack.id)}">Buy with Telegram Stars</button></article>`).join('');
       content.innerHTML = `<div class="welcome"><div><p class="eyebrow">TOKEN BALANCE</p><h2>${Number(me.user.tokens).toLocaleString()} <span>tokens</span></h2><p>Choose a pack and complete the invoice in your Telegram chat. Tokens are credited only after Telegram confirms the payment.</p></div><div class="orb">⭐</div></div><div class="metric-grid token-pack-grid">${cards}</div><p class="notice" id="payment-status">Telegram Stars (XTR) only. No card details or external payment provider.</p>`;
+      return;
+    }
+    if (view === 'calendar') {
+      content.innerHTML = '<div class="empty">Loading your publishing calendar…</div>';
+      const result = await api('/api/posts');
+      const posts = [...result.posts].sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+      if (!posts.length) {
+        content.innerHTML = '<section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING CALENDAR</p><h2>Upcoming schedule</h2></div><button type="button" class="action-button" data-view="posts">Create a scheduled post</button></div><div class="empty">No scheduled posts yet. Create a post to see it here.</div></section>';
+        return;
+      }
+      const rows = posts.map((post) => `<article class="data-row"><div><strong>${escapeHtml(new Date(post.scheduledAt).toLocaleString())}</strong><div class="notice">Post #${escapeHtml(post.id)} · Channel ${escapeHtml(post.channelTelegramId)}</div></div><span class="channel-state">${escapeHtml(post.status)}</span></article>`).join('');
+      content.innerHTML = `<section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING CALENDAR</p><h2>Upcoming schedule</h2></div><button type="button" class="action-button" data-view="posts">Manage posts</button></div><div class="data-list">${rows}</div></section>`;
       return;
     }
     if (view === 'analytics') {
@@ -217,6 +229,18 @@
   });
 
   content.addEventListener('click', async (event) => {
+    const telegramLinkButton = event.target.closest('[data-open-telegram-url]');
+    if (telegramLinkButton) {
+      const url = telegramLinkButton.dataset.openTelegramUrl;
+      try {
+        if (telegram?.openTelegramLink) telegram.openTelegramLink(url);
+        else window.open(url, '_blank', 'noopener,noreferrer');
+      } catch (error) {
+        const status = document.getElementById('payment-status');
+        if (status) status.textContent = 'Could not open Telegram. Please open this link from Telegram: ' + url;
+      }
+      return;
+    }
     const packButton = event.target.closest('[data-buy-pack]');
     if (packButton) {
       const status = document.getElementById('payment-status');

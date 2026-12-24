@@ -14,3 +14,5 @@ textarea{display:block;width:100%;resize:vertical;margin:14px 0;padding:14px;bor
 .section-heading select{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#0a1220;color:var(--text);font:12px 'DM Sans',sans-serif}
 
 .token-pack-grid{margin-top:18px}.token-pack{display:flex;flex-direction:column;gap:10px}.token-pack h2{font:600 22px 'Space Grotesk';margin:0}.token-pack>strong{font-size:20px;color:#f2d48b}.token-pack .action-button{width:100%;margin-top:auto}.token-pack .eyebrow{margin:0}
+
+.action-link{cursor:pointer;font:600 12px 'Space Grotesk',sans-serif}
