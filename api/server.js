@@ -147,8 +147,7 @@ async function handleRequest(req, res) {
             }
             try {
                 const result = await generateText({
-                    prompt: body.prompt,
-                    
+                    prompt: body.prompt
                 });
                 return sendJson(res, 200, {
                     result: result.text,
