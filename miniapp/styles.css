@@ -16,3 +16,37 @@ textarea{display:block;width:100%;resize:vertical;margin:14px 0;padding:14px;bor
 .token-pack-grid{margin-top:18px}.token-pack{display:flex;flex-direction:column;gap:10px}.token-pack h2{font:600 22px 'Space Grotesk';margin:0}.token-pack>strong{font-size:20px;color:#f2d48b}.token-pack .action-button{width:100%;margin-top:auto}.token-pack .eyebrow{margin:0}
 
 .action-link{cursor:pointer;font:600 12px 'Space Grotesk',sans-serif}
+
+
+/* Mobile/WebView layout hardening */
+html{width:100%;max-width:100%;overflow-x:hidden}
+body{width:100%;max-width:100%;overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom)}
+.app-shell,.sidebar,.main,#content,.topbar,.welcome,.metric-grid,.quick-grid{min-width:0;max-width:100%}
+.app-shell{grid-template-columns:minmax(0,238px) minmax(0,1fr)}
+.main{min-width:0;width:100%;overflow-x:clip}
+#content>*{min-width:0;max-width:100%}
+.metric,.quick-card,.data-row,.post-composer,.settings-form{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+nav{min-width:0;max-width:100%;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+.nav-item{flex:0 0 auto}
+@media(max-width:850px){
+ .app-shell{display:flex;flex-direction:column}
+ .sidebar{width:100%;overflow:hidden}
+ .main{width:100%;padding:22px 16px}
+ .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .welcome{gap:18px;flex-wrap:wrap}
+ .welcome>div:first-child{min-width:0;flex:1 1 220px}
+ .orb{flex:0 0 65px}
+ .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ .main{padding:18px 14px}
+ .metric-grid,.quick-grid{grid-template-columns:minmax(0,1fr)}
+ .metric{padding:16px}
+ .welcome{padding:20px}
+ .topbar{gap:10px;align-items:flex-start}
+ .topbar h1{font-size:24px}
+ .profile{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .data-row{align-items:flex-start;flex-wrap:wrap}
+}
