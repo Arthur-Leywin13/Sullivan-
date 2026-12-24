@@ -53,6 +53,7 @@ async function help(ctx) {
         .paragraph('/help — sʜᴏᴡ ᴄᴏᴍᴍᴀɴᴅs')
         .paragraph('/support — ᴄᴏɴᴛᴀᴄᴛ sᴜᴘᴘᴏʀᴛ')
         .paragraph('/referral — ɢᴇᴛ ʏᴏᴜʀ ʀᴇғᴇʀʀᴀʟ ʟɪɴᴋ')
+        .paragraph('/add_channel — ᴄᴏɴɴᴇᴄᴛ ᴀ ᴛᴇʟᴇɢʀᴀᴍ ᴄʜᴀɴɴᴇʟ')
         .paragraph('/tarifs — ᴠɪᴇᴡ ᴘʟᴀɴs')
         .divider()
         .paragraph('ᴜsᴇ ᴍʏ ᴘʀᴏғɪʟᴇ, ᴍʏ ᴅᴀsʜʙᴏᴀʀᴅ, ᴍᴀᴋᴇ ᴘᴏsᴛ ᴀɴᴅ ᴘʀɪᴄɪɴɢ ғʀᴏᴍ ᴛʜᴇ ᴋᴇʏʙᴏᴀʀᴅ.')

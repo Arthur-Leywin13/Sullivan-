@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
+const { Bot, RichMessageBuilder } = require('node-telegram-bot-api');
 const { verifyTelegramInitData } = require('../lib/telegram-init-data');
 const { TELEGRAM_TOKEN } = require('../config/env');
 const { User, ConnectedChannel, ScheduledPost } = require('../src/models');
@@ -10,6 +11,7 @@ const { generateText } = require('../lib/ai/groq');
 const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 
 const PORT = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
+const telegramApi = TELEGRAM_TOKEN ? new Bot(TELEGRAM_TOKEN).api : null;
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
 const MINIAPP_DIR = path.join(__dirname, '..', 'miniapp');
@@ -159,8 +161,9 @@ async function handleRequest(req, res) {
         return sendJson(res, 200, { ok: true, service: 'sullivan-miniapp-api' });
     }
     const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
+    const isPostCreation = req.method === 'POST' && url.pathname === '/api/posts';
     const isAiQuota = req.method === 'GET' && url.pathname === '/api/ai/quota';
-    if (req.method !== 'GET' && !isAiGeneration) {
+    if (req.method !== 'GET' && !isAiGeneration && !isPostCreation) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
     }
 
@@ -171,6 +174,29 @@ async function handleRequest(req, res) {
 
         if (isAiQuota) {
             return sendJson(res, 200, getQuotaSnapshot(ownerId, user.statusPlan));
+        }
+
+        if (isPostCreation) {
+            const body = await readJsonBody(req, 12000);
+            const text = typeof body.text === 'string' ? body.text.trim() : '';
+            const channelTelegramId = typeof body.channelTelegramId === 'string' ? body.channelTelegramId : String(body.channelTelegramId || '');
+            const scheduledAt = new Date(body.scheduledAt);
+            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 60_000) {
+                return sendJson(res, 400, { error: 'invalid_post' });
+            }
+            const channel = await ConnectedChannel.findOne({
+                where: { telegramChatId: channelTelegramId, ownerTelegramId: ownerId, canPost: true }
+            });
+            if (!channel) return sendJson(res, 403, { error: 'channel_not_available' });
+            const richMessage = new RichMessageBuilder().paragraph(text).build();
+            const post = await ScheduledPost.create({
+                ownerTelegramId: ownerId,
+                channelTelegramId,
+                richMessage: JSON.stringify(richMessage),
+                scheduledAt,
+                status: 'scheduled'
+            });
+            return sendJson(res, 201, { post: { id: post.id, channelTelegramId, scheduledAt: post.scheduledAt, status: post.status } });
         }
 
         if (isAiGeneration) {
@@ -208,6 +234,16 @@ async function handleRequest(req, res) {
                 if (debit?.ok && !debit.owner) await addTokens(ownerId, tokenCost);
                 throw error;
             }
+        }
+
+        if (url.pathname === '/api/bot-info') {
+            if (!telegramApi) return sendJson(res, 503, { error: 'bot_unavailable' });
+            const botInfo = await telegramApi.getMe();
+            return sendJson(res, 200, {
+                username: botInfo.username,
+                displayName: [botInfo.first_name, botInfo.last_name].filter(Boolean).join(' '),
+                addChannelUrl: `https://t.me/${botInfo.username}?startchannel=true`
+            });
         }
 
         if (url.pathname === '/api/me') {
@@ -262,7 +298,7 @@ async function handleRequest(req, res) {
         const status = error.statusCode || (error.code === 'AI_NOT_CONFIGURED' ? 503 : 500);
         if (status === 500) console.error('Mini App API request failed:', error);
         return sendJson(res, status, {
-            error: error.code === 'AI_NOT_CONFIGURED' ? 'ai_not_configured' : error.code === 'AI_USER_DAILY_LIMIT' ? 'ai_user_daily_limit' : error.code === 'AI_GLOBAL_DAILY_LIMIT' ? 'ai_global_daily_limit' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status === 500 ? 'internal_error' : 'request_failed'
+            error: error.code === 'AI_NOT_CONFIGURED' ? 'ai_not_configured' : error.code === 'AI_USER_DAILY_LIMIT' ? 'ai_user_daily_limit' : error.code === 'AI_GLOBAL_DAILY_LIMIT' ? 'ai_global_daily_limit' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status === 500 ? 'internal_error' : error.message === 'invalid_post' ? 'invalid_post' : 'request_failed'
         });
     }
 }

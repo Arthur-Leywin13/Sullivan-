@@ -27,6 +27,7 @@ const {
     backToMain,
     topUp,
     myDashboard,
+    addChannelCommand,
     setLanguage,
     referral
 } = require('./commands/start');
@@ -50,6 +51,7 @@ if (!OWNER_ID || !/^\d+$/.test(String(OWNER_ID))) {
 const bot = new Bot(TELEGRAM_TOKEN);
 
 bot.command('start', (ctx) => start(ctx));
+bot.command('add_channel', addChannelCommand);
 bot.command('referral', (ctx) => referral(ctx, bot));
 bot.command('help', help);
 bot.command('support', supportCommand);
