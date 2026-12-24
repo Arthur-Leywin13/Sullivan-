@@ -93,7 +93,7 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 
 ## Explicitly deferred
 
-- No AI vendor selection or API key.
+- No production Groq API key or generation token price is committed to the repository.
 - No production database migration until a Railway PostgreSQL instance, backup, migration rehearsal and rollback plan are available.
 - No public browser login; Telegram-only authentication for V1.
 - No multi-provider AI UI; one provider adapter at a time.
