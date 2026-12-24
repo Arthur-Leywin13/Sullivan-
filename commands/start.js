@@ -475,7 +475,8 @@ async function myDashboard(ctx) {
     if (!telegramUser?.id) return;
 
     const channels = await getConnectedChannels(telegramUser.id);
-    const addChannelUrl = 'https://t.me/Legacy_ManagerPostBot?startchannel=true';
+    const botInfo = await ctx.api.getMe();
+    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel=true`;
 
     if (channels.length === 0) {
         const richMessage = new RichMessageBuilder()
