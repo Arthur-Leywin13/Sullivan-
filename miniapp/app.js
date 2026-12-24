@@ -1,7 +1,22 @@
 (() => {
-  const telegram = window.Telegram && window.Telegram.WebApp;
-  if (telegram && typeof telegram.ready === 'function') telegram.ready();
-  if (telegram && typeof telegram.expand === 'function') telegram.expand();
+  let telegram = window.Telegram && window.Telegram.WebApp;
+  let initData = telegram && telegram.initData ? telegram.initData : '';
+
+  function refreshTelegramContext() {
+    telegram = window.Telegram && window.Telegram.WebApp;
+    if (telegram && typeof telegram.ready === 'function') telegram.ready();
+    if (telegram && typeof telegram.expand === 'function') telegram.expand();
+    if (telegram && typeof telegram.initData === 'string' && telegram.initData) initData = telegram.initData;
+    return initData;
+  }
+
+  async function waitForTelegramInitData() {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if (refreshTelegramContext()) return initData;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    throw new Error('Telegram session data is missing. Close this window and reopen the Mini App from the Manager post bot.');
+  }
 
   const apiBaseMeta = document.querySelector('meta[name="api-base"]');
   const API_BASE = apiBaseMeta ? apiBaseMeta.content : '';
@@ -11,7 +26,6 @@
   const title = document.getElementById('page-title');
   const userLabel = document.getElementById('user-label');
   const notice = document.getElementById('notice');
-  let initData = telegram && telegram.initData ? telegram.initData : '';
   let analyticsRange = 30;
   let currentLanguage = 'en';
 
@@ -57,17 +71,26 @@
   languageObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   async function api(path) {
-    if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
-    const response = await fetch(API_BASE + path, {
-      headers: { Authorization: 'tma ' + initData },
-      cache: 'no-store'
-    });
+    await waitForTelegramInitData();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let response;
+    try {
+      response = await fetch(API_BASE + path, {
+        headers: { Authorization: 'tma ' + initData },
+        cache: 'no-store',
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('The Sullivan server took too long to respond. Please reload the Mini App.');
+      throw error;
+    } finally { clearTimeout(timeout); }
     if (!response.ok) throw new Error(response.status === 401 ? 'Telegram session invalid or expired. Reopen the Mini App.' : 'Could not load workspace data.');
     return response.json();
   }
 
   async function apiPost(path, payload) {
-    if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
+    await waitForTelegramInitData();
     const response = await fetch(API_BASE + path, {
       method: 'POST',
       headers: { Authorization: 'tma ' + initData, 'Content-Type': 'application/json' },
@@ -384,8 +407,15 @@
     });
   });
 
-  showView('overview').catch((error) => {
-    userLabel.textContent = 'Not connected';
-    content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
-  });
+  (async () => {
+    try {
+      const status = document.getElementById('notice');
+      if (status) status.textContent = 'Connecting to your Telegram account…';
+      await waitForTelegramInitData();
+      await showView('overview');
+    } catch (error) {
+      userLabel.textContent = 'Not connected';
+      content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
+    }
+  })();
 })();
