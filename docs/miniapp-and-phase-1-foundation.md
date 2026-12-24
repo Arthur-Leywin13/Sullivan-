@@ -118,11 +118,11 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 - Provider endpoint: `https://api.groq.com/openai/v1/chat/completions`.
 - Default model: `openai/gpt-oss-120b`; override with `GROQ_MODEL` after checking the model is enabled for the account.
 - Server-only secret: `GROQ_API_KEY`. Never add it to frontend code, HTML, browser storage or public repository files.
-- Generation endpoint: authenticated `POST /api/ai/generate`; accepts a prompt up to 6,000 characters and returns one editable draft.
-- The endpoint uses the existing Telegram initData authentication, a five-requests-per-minute in-memory user limit, and the existing atomic token debit helper.
-- `AI_GENERATION_TOKEN_COST` must be set to a positive integer before generation is enabled. It is intentionally blank in the example environment because the product owner has not approved a token price. Failed provider requests refund the debit.
+- Generation endpoint: authenticated `POST /api/ai/generate`; accepts a prompt up to 3,000 characters and returns one editable draft.
+- The endpoint uses the existing Telegram initData authentication, five requests per minute per user and five requests per minute globally, both in-memory, and the existing atomic token debit helper.
+- `AI_GENERATION_TOKEN_COST=10` charges 10 Sullivan tokens per successful generation. Failed provider requests refund the debit.
 - Rate-limit state is process-local and resets on restart; production multi-instance deployments need shared rate limiting. The current Telegram initData authentication also remains the existing foundation and has not yet been exchanged for short-lived API sessions.
-- The Mini App includes an AI Studio screen. Generation remains unavailable until the server has a Groq key and an explicitly chosen token cost.
+- The Mini App includes an AI Studio screen. Generation remains unavailable until the server has a valid Groq key.
 
 
 ## Sullivan AI quota policy (Groq free-tier protection)
