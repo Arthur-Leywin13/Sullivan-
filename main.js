@@ -149,9 +149,9 @@ async function launch() {
     const apiServer = createApiServer();
     await new Promise((resolve, reject) => {
         apiServer.once('error', reject);
-        apiServer.listen(Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001), '0.0.0.0', resolve);
+        apiServer.listen(Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001), '0.0.0.0', resolve);
     });
-    console.log(`Sullivan Mini App is listening on port ${process.env.MINIAPP_API_PORT || process.env.PORT || 3001}`);
+    console.log(`Sullivan Mini App is listening on port ${process.env.PORT || process.env.MINIAPP_API_PORT || 3001}`);
     startScheduledPostRunner(bot.api);
     startPlanNotificationRunner(bot.api);
     await run(bot);
