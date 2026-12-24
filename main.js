@@ -43,7 +43,7 @@ if (!TELEGRAM_TOKEN) {
     throw new Error('TELEGRAM_TOKEN is missing in the environment');
 }
 
-if (!OWNER_ID || !/^\\d+$/.test(String(OWNER_ID))) {
+if (!OWNER_ID || !/^\d+$/.test(String(OWNER_ID))) {
     throw new Error('OWNER_ID must be configured as your numeric Telegram user ID');
 }
 
@@ -102,7 +102,7 @@ bot.on('my_chat_member', async (ctx) => {
             if (isOwnerId(ownerTelegramId)) return;
             await ctx.api.sendMessage({
                 chat_id: ownerTelegramId,
-                text: '˹ ᴄʜᴀɴɴᴇʟ ʟɪᴍɪᴛ ˼\\n\\nYour PRO plan allows up to 5 connected channels. Disconnect a channel or upgrade to BUSINESS.'
+                text: '˹ ᴄʜᴀɴɴᴇʟ ʟɪᴍɪᴛ ˼\n\nYour PRO plan allows up to 5 connected channels. Disconnect a channel or upgrade to BUSINESS.'
             }).catch((error) => {
                 console.error('Could not send channel limit notification:', error);
             });
@@ -121,7 +121,7 @@ bot.on('my_chat_member', async (ctx) => {
                 `ID: ${channel.telegramChatId}`,
                 channel.username ? `Username: @${channel.username}` : 'Username: unavailable',
                 'The bot can now be used with this channel if it has posting permissions.'
-            ].join('\\n')
+            ].join('\n')
         }).catch((error) => {
             console.error('Could not send channel connection notification:', error);
         });
@@ -132,7 +132,7 @@ bot.on('my_chat_member', async (ctx) => {
         await removeConnectedChannel(update.chat.id);
         await ctx.api.sendMessage({
             chat_id: ownerTelegramId,
-            text: `˹ ᴄʜᴀɴɴᴇʟ ᴅɪsᴄᴏɴɴᴇᴄᴛᴇᴅ ˼\\n${update.chat.title || update.chat.username || update.chat.id}`
+            text: `˹ ᴄʜᴀɴɴᴇʟ ᴅɪsᴄᴏɴɴᴇᴄᴛᴇᴅ ˼\n${update.chat.title || update.chat.username || update.chat.id}`
         }).catch((error) => {
             console.error('Could not send channel disconnection notification:', error);
         });
