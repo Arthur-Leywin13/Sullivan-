@@ -34,7 +34,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
+      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_buttons: 'Check URL button text and use valid http(s) links.', delivery_uncertain: 'Delivery failed or is uncertain. Check the channel before retrying.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
       throw new Error(messages[data.error] || data.error || 'The request could not be completed. Please try again.');
     }
     return data;
@@ -87,7 +87,7 @@
     title.textContent = labels[view] || 'Overview';
     if (view === 'ai') {
       content.innerHTML = `<div class="welcome"><div><p class="eyebrow">SULLIVAN INTELLIGENCE</p><h2>Make your next <span>post stand out.</span></h2><p>Describe what you want to publish. Review and edit the generated result before using it.</p></div><div class="orb">✦</div></div><section class="metric"><label for="ai-prompt">YOUR PROMPT</label><textarea id="ai-prompt" rows="6" maxlength="3000" placeholder="Example: Write an engaging Telegram post announcing our new product…"></textarea><button class="quick-card" id="ai-generate" type="button"><strong>✦ Generate content · 10 tokens</strong><small>Uses your Sullivan token balance</small></button><p class="notice" id="ai-status">Loading your daily AI allowance…</p><div id="ai-result"></div></section>`;
-      api('/api/ai/quota').then((quota) => { const status = document.getElementById('ai-status'); if (status) status.textContent = 'Daily allowance: ' + quota.remaining + '/' + quota.dailyLimit + ' generations remaining.'; }).catch(() => {});
+      api('/api/ai/quota').then((quota) => { const status = document.getElementById('ai-status'); if (status) status.textContent = 'Daily allowance: ' + quota.remaining + '/' + quota.dailyLimit + ' generations remaining.'; }).catch(() => { const status = document.getElementById('ai-status'); if (status) status.textContent = 'Could not load AI allowance. Reopen the Mini App and try again.'; });
       return;
     }
     if (view === 'overview') {
@@ -111,7 +111,7 @@
         const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
         const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule post</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Create a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-ai-prompt">AI instructions (optional)</label><textarea id="post-ai-prompt" rows="2" maxlength="3000" placeholder="Describe the post or how to rewrite it…"></textarea><button type="button" class="action-button" id="post-ai-generate">✦ Generate text · 10 tokens</button><p class="notice" id="post-ai-status"></p><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><p>URL buttons (optional)</p><div id="post-buttons"></div><button type="button" class="action-button" id="add-post-button">＋ Add URL button</button><label for="post-variants">Repeat with different wording (optional)</label><textarea id="post-variants" rows="3" placeholder="One alternative per line; each line becomes a separate post."></textarea><label for="post-interval">Minutes between posts</label><input id="post-interval" type="number" min="2" max="10080" value="60"><label for="post-mode">Publish</label><select id="post-mode"><option value="now">Immediately</option><option value="schedule">Schedule</option></select><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local"><button class="action-button" type="submit">Publish / schedule</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
@@ -178,6 +178,12 @@
     });
   });
   content.addEventListener('change', (event) => {
+    if (event.target.id === 'post-mode') {
+      const time = document.getElementById('post-time');
+      time.required = event.target.value === 'schedule';
+      time.disabled = event.target.value !== 'schedule';
+      return;
+    }
     if (event.target.id === 'post-image') {
       const file = event.target.files && event.target.files[0];
       const previewWrap = document.getElementById('post-image-preview-wrap');
@@ -231,7 +237,15 @@
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
     let scheduledAt;
-    try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
+    const immediate = document.getElementById('post-mode').value === 'now';
+    const variants = document.getElementById('post-variants').value.split(/\n/).map((v) => v.trim()).filter(Boolean);
+    const interval = Number(document.getElementById('post-interval').value);
+    const buttons = Array.from(document.querySelectorAll('#post-buttons .post-button-row')).map((row) => ({
+      text: row.querySelector('.button-text').value.trim(), url: row.querySelector('.button-url').value.trim()
+    }));
+    if (variants.length > 5 || (variants.length && (!Number.isInteger(interval) || interval < 2 || interval > 10080))) { status.textContent = 'Use at most 5 variants and an interval of 2–10080 minutes.'; return; }
+    if (buttons.some((v) => !v.text || !/^https?:\/\//i.test(v.url))) { status.textContent = 'Fill in each button label and URL.'; return; }
+    try { scheduledAt = immediate ? new Date() : zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
     catch (error) { status.textContent = error.message; return; }
     button.disabled = true;
     status.textContent = 'Preparing your post…';
@@ -251,14 +265,24 @@
         const uploaded = await apiPost('/api/media', { mimeType: imageFile.type, fileName: imageFile.name, imageBase64: imageData });
         mediaFileId = uploaded.fileId;
       }
-      status.textContent = 'Saving scheduled post…';
-      await apiPost('/api/posts', {
-        channelTelegramId: document.getElementById('post-channel').value,
-        text: document.getElementById('post-text').value,
-        scheduledAt: scheduledAt.toISOString(),
-        mediaFileId
-      });
-      status.textContent = 'Post scheduled successfully.';
+      const texts = [document.getElementById('post-text').value.trim()].concat(variants);
+      let completed = 0;
+      for (let i = 0; i < texts.length; i += 1) {
+        status.textContent = 'Submitting post ' + (i + 1) + '/' + texts.length + '…';
+        try {
+          await apiPost('/api/posts', {
+            channelTelegramId: document.getElementById('post-channel').value,
+            text: texts[i],
+            immediate: immediate && i === 0,
+            scheduledAt: new Date(scheduledAt.getTime() + i * interval * 60000).toISOString(),
+            mediaFileId, buttons
+          });
+          completed += 1;
+        } catch (error) {
+          throw new Error(completed + ' post(s) submitted before error: ' + error.message + ' Check the queue before retrying.');
+        }
+      }
+      status.textContent = 'Posts submitted successfully.';
       await showView('posts');
     } catch (error) {
       status.textContent = error.message;
@@ -267,6 +291,33 @@
   });
 
   content.addEventListener('click', async (event) => {
+    const addButton = event.target.closest('#add-post-button');
+    if (addButton) {
+      const holder = document.getElementById('post-buttons');
+      if (holder.children.length >= 8) return;
+      const row = document.createElement('div');
+      row.className = 'post-button-row';
+      row.innerHTML = '<input class="button-text" maxlength="64" placeholder="Button text" required><input class="button-url" type="url" maxlength="2048" placeholder="https://example.com" required><button type="button" class="remove-post-button">Remove</button>';
+      holder.appendChild(row);
+      return;
+    }
+    const removeButton = event.target.closest('.remove-post-button');
+    if (removeButton) { removeButton.parentNode.remove(); return; }
+    const postAi = event.target.closest('#post-ai-generate');
+    if (postAi) {
+      const prompt = document.getElementById('post-ai-prompt').value.trim();
+      const status = document.getElementById('post-ai-status');
+      if (!prompt) { status.textContent = 'Enter AI instructions first.'; return; }
+      postAi.disabled = true;
+      status.textContent = 'Generating…';
+      try {
+        const data = await apiPost('/api/ai/generate', { prompt });
+        document.getElementById('post-text').value = data.result;
+        status.textContent = 'Draft inserted. Review it before publishing.';
+      } catch (error) { status.textContent = error.message; }
+      finally { postAi.disabled = false; }
+      return;
+    }
     const telegramLinkButton = event.target.closest('[data-open-telegram-url]');
     if (telegramLinkButton) {
       const url = telegramLinkButton.dataset.openTelegramUrl;
