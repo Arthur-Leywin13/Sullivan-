@@ -21,11 +21,15 @@
     hi: { 'Overview':'अवलोकन','AI Studio':'AI स्टूडियो','Posts':'पोस्ट','Calendar':'कैलेंडर','Channels':'चैनल','Analytics':'विश्लेषण','Subscription':'सदस्यता','Settings':'सेटिंग्स','Profile':'प्रोफ़ाइल','General settings':'सामान्य सेटिंग्स','Language':'भाषा','Timezone (IANA)':'समय क्षेत्र (IANA)','Default publishing channel':'डिफ़ॉल्ट प्रकाशन चैनल','Save settings':'सेटिंग्स सहेजें','My account':'मेरा खाता','Telegram ID':'टेलीग्राम ID','Username':'उपयोगकर्ता नाम','Name':'नाम','Current plan':'वर्तमान योजना','Token balance':'टोकन बैलेंस','Plan expiration':'योजना समाप्ति','No expiration date':'कोई समाप्ति तिथि नहीं','Referral code':'रेफ़रल कोड' }
   };
 
+  const originalText = new WeakMap();
+
   function translateNode(node) {
     if (!node || node.nodeType !== Node.TEXT_NODE) return;
-    const value = node.nodeValue.trim();
+    if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+    const original = originalText.get(node);
+    const value = original.trim();
     const dictionary = translations[currentLanguage] || {};
-    if (dictionary[value]) node.nodeValue = node.nodeValue.replace(value, dictionary[value]);
+    node.nodeValue = dictionary[value] ? original.replace(value, dictionary[value]) : original;
   }
 
   function applyLanguage() {
