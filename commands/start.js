@@ -454,18 +454,23 @@ async function backToMain(ctx) {
 
 async function topUp(ctx) {
     const richMessage = new RichMessageBuilder()
-        .heading('˹ ᴛᴏᴘ ᴜᴘ ˼', 2)
+        .heading('˹ ᴛᴏᴘ ᴜᴘ ᴛᴏᴋᴇɴs ˼', 2)
         .divider()
-        .paragraph('ᴄᴏɴᴛᴀᴄᴛ ᴛʜᴇ ᴏᴡɴᴇʀ ᴛᴏ ᴛᴏᴘ ᴜᴘ ʏᴏᴜʀ ᴛᴏᴋᴇɴs.')
-        .buttons([
-            richMessageButton('˹ ᴄᴏɴᴛᴀᴄᴛ ᴏᴡɴᴇʀ ˼', { url: OWNER_URL, style: 'success' })
-        ], 'center')
+        .paragraph('Choose a token pack. Payments are processed securely by Telegram Stars; tokens are credited only after Telegram confirms the payment.')
+        .paragraph('50 ⭐ → 300 tokens · 100 ⭐ → 700 tokens')
+        .paragraph('250 ⭐ → 2,000 tokens · 500 ⭐ → 4,500 tokens')
         .build();
-
     await ctx.api.sendRichMessage({
         chat_id: ctx.chat?.id || ctx.chat_id || ctx.message?.chat?.id,
         rich_message: richMessage,
-        reply_markup: mainKeyboard
+        reply_markup: {
+            inline_keyboard: [
+                [{ text: 'Starter · 300 tokens · 50 ⭐', callback_data: 'token_pack:starter' }],
+                [{ text: 'Standard · 700 tokens · 100 ⭐', callback_data: 'token_pack:standard' }],
+                [{ text: 'Premium · 2,000 tokens · 250 ⭐', callback_data: 'token_pack:premium' }],
+                [{ text: 'Ultimate · 4,500 tokens · 500 ⭐', callback_data: 'token_pack:ultimate' }]
+            ]
+        }
     });
 }
 
