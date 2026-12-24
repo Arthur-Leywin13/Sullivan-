@@ -43,7 +43,7 @@ if (!TELEGRAM_TOKEN) {
     throw new Error('TELEGRAM_TOKEN is missing in the environment');
 }
 
-if (!OWNER_ID || !/^\d+$/.test(String(OWNER_ID))) {
+if (!OWNER_ID || !/^\\d+$/.test(String(OWNER_ID))) {
     throw new Error('OWNER_ID must be configured as your numeric Telegram user ID');
 }
 
@@ -102,7 +102,7 @@ bot.on('my_chat_member', async (ctx) => {
             if (isOwnerId(ownerTelegramId)) return;
             await ctx.api.sendMessage({
                 chat_id: ownerTelegramId,
-                text: '˹ ᴄʜᴀɴɴᴇʟ ʟɪᴍɪᴛ ˼\n\nYour PRO plan allows up to 5 connected channels. Disconnect a channel or upgrade to BUSINESS.'
+                text: '˹ ᴄʜᴀɴɴᴇʟ ʟɪᴍɪᴛ ˼\\n\\nYour PRO plan allows up to 5 connected channels. Disconnect a channel or upgrade to BUSINESS.'
             }).catch((error) => {
                 console.error('Could not send channel limit notification:', error);
             });
@@ -121,7 +121,7 @@ bot.on('my_chat_member', async (ctx) => {
                 `ID: ${channel.telegramChatId}`,
                 channel.username ? `Username: @${channel.username}` : 'Username: unavailable',
                 'The bot can now be used with this channel if it has posting permissions.'
-            ].join('\n')
+            ].join('\\n')
         }).catch((error) => {
             console.error('Could not send channel connection notification:', error);
         });
@@ -132,7 +132,7 @@ bot.on('my_chat_member', async (ctx) => {
         await removeConnectedChannel(update.chat.id);
         await ctx.api.sendMessage({
             chat_id: ownerTelegramId,
-            text: `˹ ᴄʜᴀɴɴᴇʟ ᴅɪsᴄᴏɴɴᴇᴄᴛᴇᴅ ˼\n${update.chat.title || update.chat.username || update.chat.id}`
+            text: `˹ ᴄʜᴀɴɴᴇʟ ᴅɪsᴄᴏɴɴᴇᴄᴛᴇᴅ ˼\\n${update.chat.title || update.chat.username || update.chat.id}`
         }).catch((error) => {
             console.error('Could not send channel disconnection notification:', error);
         });
@@ -143,20 +143,30 @@ bot.catch((error) => {
     console.error('Bot error:', error);
 });
 
-
 async function launch() {
-    await initializeDatabase();
+    // Bind the HTTP listener before SQLite initialization. Railway's healthcheck
+    // can then reach /health even when a fresh persistent volume needs migrations.
     const apiServer = createApiServer();
+    const port = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
     await new Promise((resolve, reject) => {
         apiServer.once('error', reject);
-        apiServer.listen(Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001), '0.0.0.0', resolve);
+        apiServer.listen(port, '0.0.0.0', resolve);
     });
-    console.log(`Sullivan Mini App is listening on port ${process.env.PORT || process.env.MINIAPP_API_PORT || 3001}`);
+    console.log(`Sullivan Mini App is listening on port ${port}`);
+
+    try {
+        await initializeDatabase();
+        console.log('Sullivan database initialization completed');
+    } catch (error) {
+        console.error('Sullivan database initialization failed:', error);
+        apiServer.close();
+        throw error;
+    }
+
     startScheduledPostRunner(bot.api);
     startPlanNotificationRunner(bot.api);
     await run(bot);
 }
-
 
 launch().catch((error) => {
     console.error('Bot startup failed:', error);
