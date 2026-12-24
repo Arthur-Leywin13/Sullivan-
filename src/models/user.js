@@ -21,6 +21,30 @@ const User = sequelize.define('User', {
         allowNull: false,
         defaultValue: 'en'
     },
+    timezone: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'UTC'
+    },
+    notificationsEnabled: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
+    },
+    notifyOnPostSent: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
+    },
+    notifyOnPostFailed: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
+    },
+    preferredChannelTelegramId: {
+        type: DataTypes.STRING,
+        allowNull: true
+    },
     statusPlan: {
         type: DataTypes.STRING,
         allowNull: false,

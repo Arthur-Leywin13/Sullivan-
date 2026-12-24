@@ -9,6 +9,7 @@ const { User, ConnectedChannel, ScheduledPost } = require('../src/models');
 const { spendTokens, addTokens } = require('../lib/tokens');
 const { generateText } = require('../lib/ai/groq');
 const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
+const { getAnalytics } = require('../lib/analytics');
 
 const PORT = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
 const telegramApi = TELEGRAM_TOKEN ? new Bot(TELEGRAM_TOKEN).api : null;
@@ -127,9 +128,30 @@ async function getOrCreateTelegramUser(telegramUser) {
     const updates = {};
     if (user.firstName !== (telegramUser.first_name || null)) updates.firstName = telegramUser.first_name || null;
     if (user.username !== (telegramUser.username || null)) updates.username = telegramUser.username || null;
-    if (telegramUser.language_code && user.language !== telegramUser.language_code) updates.language = telegramUser.language_code;
     if (Object.keys(updates).length) await user.update(updates);
     return user;
+}
+
+
+function serializeSettings(user) {
+    return {
+        language: user.language || 'en',
+        timeZone: user.timezone || 'UTC',
+        notificationsEnabled: user.notificationsEnabled !== false,
+        notifyOnPostSent: user.notifyOnPostSent !== false,
+        notifyOnPostFailed: user.notifyOnPostFailed !== false,
+        preferredChannelTelegramId: user.preferredChannelTelegramId || null
+    };
+}
+
+function isValidTimeZone(timeZone) {
+    if (typeof timeZone !== 'string' || timeZone.length > 80) return false;
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date());
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 async function handleRequest(req, res) {
@@ -162,8 +184,9 @@ async function handleRequest(req, res) {
     }
     const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
     const isPostCreation = req.method === 'POST' && url.pathname === '/api/posts';
+    const isSettingsUpdate = req.method === 'POST' && url.pathname === '/api/settings';
     const isAiQuota = req.method === 'GET' && url.pathname === '/api/ai/quota';
-    if (req.method !== 'GET' && !isAiGeneration && !isPostCreation) {
+    if (req.method !== 'GET' && !isAiGeneration && !isPostCreation && !isSettingsUpdate) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
     }
 
@@ -174,6 +197,51 @@ async function handleRequest(req, res) {
 
         if (isAiQuota) {
             return sendJson(res, 200, getQuotaSnapshot(ownerId, user.statusPlan));
+        }
+
+        if (url.pathname === '/api/settings' && req.method === 'GET') {
+            return sendJson(res, 200, { settings: serializeSettings(user) });
+        }
+
+        if (isSettingsUpdate) {
+            const body = await readJsonBody(req, 5000);
+            if (!body || typeof body !== 'object' || Array.isArray(body)) return sendJson(res, 400, { error: 'invalid_settings' });
+            const updates = {};
+            if (Object.prototype.hasOwnProperty.call(body, 'language')) {
+                if (!['en', 'fr', 'es', 'hi'].includes(body.language)) return sendJson(res, 400, { error: 'invalid_settings' });
+                updates.language = body.language;
+            }
+            if (Object.prototype.hasOwnProperty.call(body, 'timeZone')) {
+                if (!isValidTimeZone(body.timeZone)) return sendJson(res, 400, { error: 'invalid_settings' });
+                updates.timezone = body.timeZone;
+            }
+            for (const key of ['notificationsEnabled', 'notifyOnPostSent', 'notifyOnPostFailed']) {
+                if (Object.prototype.hasOwnProperty.call(body, key)) {
+                    if (typeof body[key] !== 'boolean') return sendJson(res, 400, { error: 'invalid_settings' });
+                    updates[key] = body[key];
+                }
+            }
+            if (Object.prototype.hasOwnProperty.call(body, 'preferredChannelTelegramId')) {
+                const channelId = body.preferredChannelTelegramId == null || body.preferredChannelTelegramId === ''
+                    ? null
+                    : String(body.preferredChannelTelegramId);
+                if (channelId) {
+                    const channel = await ConnectedChannel.findOne({
+                        where: { telegramChatId: channelId, ownerTelegramId: ownerId, canPost: true }
+                    });
+                    if (!channel) return sendJson(res, 400, { error: 'invalid_default_channel' });
+                }
+                updates.preferredChannelTelegramId = channelId;
+            }
+            if (Object.keys(updates).length) await user.update(updates);
+            return sendJson(res, 200, { settings: serializeSettings(user) });
+        }
+
+        if (url.pathname === '/api/analytics' && req.method === 'GET') {
+            const days = Number(url.searchParams.get('days') || 30);
+            if (![7, 30, 90].includes(days)) return sendJson(res, 400, { error: 'invalid_analytics_range' });
+            const analytics = await getAnalytics(ownerId, { days, timeZone: user.timezone || 'UTC' });
+            return sendJson(res, 200, analytics);
         }
 
         if (isPostCreation) {

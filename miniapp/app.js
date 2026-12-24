@@ -9,6 +9,7 @@
   const userLabel = document.getElementById('user-label');
   const notice = document.getElementById('notice');
   let initData = telegram?.initData || '';
+  let analyticsRange = 30;
 
   async function api(path) {
     if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
@@ -30,8 +31,8 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
-      throw new Error(messages[data.error] || 'AI generation failed. Please try again.');
+      const messages = { invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
+      throw new Error(messages[data.error] || data.error || 'The request could not be completed. Please try again.');
     }
     return data;
   }
@@ -40,6 +41,30 @@
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
+  }
+
+  function zonedLocalDateTimeToUtc(value, timeZone) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+    if (!match) throw new Error('Choose a valid publication date and time.');
+    const [year, month, day, hour, minute] = match.slice(1).map(Number);
+    const target = Date.UTC(year, month - 1, day, hour, minute);
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    let guess = target;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+      const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+      const difference = target - represented;
+      guess += difference;
+      if (difference === 0) break;
+    }
+    const check = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+    if (Number(check.year) !== year || Number(check.month) !== month || Number(check.day) !== day || Number(check.hour) !== hour || Number(check.minute) !== minute) {
+      throw new Error('That local time does not exist in the selected timezone because of a clock change.');
+    }
+    return new Date(guess);
   }
 
   async function loadOverview() {
@@ -80,20 +105,45 @@
           : '<div class="empty">No channel connected yet. Add Sullivan as an administrator to a channel, then return here. Telegram will synchronize it automatically.</div>';
         content.innerHTML = addAction + list;
       } else {
-        const channelResult = await api('/api/channels');
+        const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}">${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
       }
       return;
     }
+    if (view === 'analytics') {
+      content.innerHTML = '<div class="empty">Loading analytics…</div>';
+      const data = await api('/api/analytics?days=' + analyticsRange);
+      const metrics = [
+        ['TOTAL POSTS', data.totals.total],
+        ['PUBLISHED', data.totals.sent],
+        ['SCHEDULED', data.totals.scheduled],
+        ['FAILED', data.totals.failed]
+      ];
+      const cards = metrics.map(([label, value]) => `<article class="metric"><span>${label}</span><strong>${value}</strong><small>All time</small></article>`).join('');
+      const maxSent = Math.max(1, ...data.activity.map((point) => point.sent));
+      const bars = data.activity.map((point) => `<div class="activity-bar"><span title="${escapeHtml(point.date)}: ${point.sent} published" style="height:${Math.max(3, Math.round(point.sent / maxSent * 100))}%"></span><small>${escapeHtml(point.date.slice(5))}</small></div>`).join('');
+      const channelRows = data.channels.length ? data.channels.map((channel) => `<article class="data-row"><div><strong>${escapeHtml(channel.name)}</strong><div class="notice">${channel.total} posts · ${channel.sent} published · ${channel.scheduled} scheduled · ${channel.failed} failed</div></div><span class="channel-state">${channel.total ? Math.round(channel.sent / channel.total * 100) : 0}% sent</span></article>`).join('') : '<div class="empty">No channel activity yet.</div>';
+      content.innerHTML = `<div class="metric-grid analytics-grid">${cards}</div><section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING ACTIVITY</p><h2>Last ${analyticsRange} days</h2></div><select id="analytics-range" aria-label="Analytics date range"><option value="7" ${analyticsRange === 7 ? 'selected' : ''}>7 days</option><option value="30" ${analyticsRange === 30 ? 'selected' : ''}>30 days</option><option value="90" ${analyticsRange === 90 ? 'selected' : ''}>90 days</option></select><span class="notice">Timezone: ${escapeHtml(data.timeZone)}</span></div><div class="activity-chart">${bars}</div><p class="notice">Daily successful publications. Telegram Bot API does not provide reliable channel post view counts here.</p></section><section class="metric analytics-channels"><div class="section-heading"><div><p class="eyebrow">CHANNEL BREAKDOWN</p><h2>Performance by channel</h2></div></div><div class="data-list">${channelRows}</div></section>`;
+      return;
+    }
+    if (view === 'settings') {
+      content.innerHTML = '<div class="empty">Loading settings…</div>';
+      const [result, channelResult] = await Promise.all([api('/api/settings'), api('/api/channels')]);
+      const settings = result.settings;
+      const channelOptions = ['<option value="">No default channel</option>'].concat(channelResult.channels.filter((channel) => channel.canPost).map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(settings.preferredChannelTelegramId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`)).join('');
+      content.innerHTML = `<form class="metric settings-form" id="settings-form"><p class="eyebrow">WORKSPACE PREFERENCES</p><h2>General settings</h2><label for="settings-language">Language</label><select id="settings-language"><option value="en" ${settings.language === 'en' ? 'selected' : ''}>English</option><option value="fr" ${settings.language === 'fr' ? 'selected' : ''}>Français</option><option value="es" ${settings.language === 'es' ? 'selected' : ''}>Español</option><option value="hi" ${settings.language === 'hi' ? 'selected' : ''}>हिन्दी</option></select><label for="settings-timezone">Timezone (IANA)</label><input id="settings-timezone" maxlength="80" value="${escapeHtml(settings.timeZone)}" placeholder="America/Port-au-Prince" required><p class="notice">Used for analytics dates and workspace time preferences.</p><label for="settings-default-channel">Default publishing channel</label><select id="settings-default-channel">${channelOptions}</select><div class="settings-toggle"><label><input id="settings-notifications" type="checkbox" ${settings.notificationsEnabled ? 'checked' : ''}> Enable Telegram notifications</label></div><div class="settings-toggle"><label><input id="settings-sent" type="checkbox" ${settings.notifyOnPostSent ? 'checked' : ''}> Notify me when a post is published</label></div><div class="settings-toggle"><label><input id="settings-failed" type="checkbox" ${settings.notifyOnPostFailed ? 'checked' : ''}> Notify me when a post fails</label></div><button class="action-button" type="submit">Save settings</button><p class="notice" id="settings-status">Your preferences are saved to your Sullivan account and shared with the bot.</p></form><section class="metric settings-note"><p class="eyebrow">ACCESS & SECURITY</p><h2>Channel permissions</h2><p class="notice">Sullivan can publish only to channels where it is an administrator and Telegram confirms posting permission. Removing the bot from a channel automatically disconnects it.</p></section>`;
+      return;
+    }
     const messages = {
       calendar: 'Calendar view will be connected after the scheduling workflow is implemented.',
       analytics: 'Analytics will only show metrics that Telegram makes available.',
       subscription: 'Your current plan and token balance are available on Overview. Billing management is not enabled yet.',
-      settings: 'Account, appearance, language, AI preferences and security settings are not enabled yet.'
+      settings: 'Settings are unavailable.'
     };
     content.innerHTML = '<div class="empty">' + escapeHtml(messages[view] || 'Coming soon.') + '</div>';
   }
@@ -105,12 +155,44 @@
       content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
     });
   });
+  content.addEventListener('change', (event) => {
+    if (event.target.id !== 'analytics-range') return;
+    analyticsRange = Number(event.target.value);
+    showView('analytics').catch((error) => {
+      content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
+    });
+  });
   content.addEventListener('submit', async (event) => {
+    if (event.target.id === 'settings-form') {
+      event.preventDefault();
+      const status = document.getElementById('settings-status');
+      const button = event.target.querySelector('button[type="submit"]');
+      button.disabled = true;
+      status.textContent = 'Saving preferences…';
+      try {
+        await apiPost('/api/settings', {
+          language: document.getElementById('settings-language').value,
+          timeZone: document.getElementById('settings-timezone').value.trim(),
+          preferredChannelTelegramId: document.getElementById('settings-default-channel').value || null,
+          notificationsEnabled: document.getElementById('settings-notifications').checked,
+          notifyOnPostSent: document.getElementById('settings-sent').checked,
+          notifyOnPostFailed: document.getElementById('settings-failed').checked
+        });
+        status.textContent = 'Settings saved successfully.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
     if (event.target.id !== 'schedule-form') return;
     event.preventDefault();
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
-    const scheduledAt = new Date(document.getElementById('post-time').value);
+    let scheduledAt;
+    try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
+    catch (error) { status.textContent = error.message; return; }
     button.disabled = true;
     status.textContent = 'Saving scheduled post…';
     try {
