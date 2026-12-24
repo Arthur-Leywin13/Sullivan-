@@ -115,6 +115,13 @@
       }
       return;
     }
+    if (view === 'subscription') {
+      content.innerHTML = '<div class="empty">Loading token packs…</div>';
+      const [me, packResult] = await Promise.all([api('/api/me'), api('/api/token-packs')]);
+      const cards = packResult.packs.map((pack) => `<article class="metric token-pack"><p class="eyebrow">${escapeHtml(pack.name.toUpperCase())}</p><h2>${Number(pack.tokens).toLocaleString()} tokens</h2><strong>${pack.stars} ⭐</strong><button type="button" class="action-button" data-buy-pack="${escapeHtml(pack.id)}">Buy with Telegram Stars</button></article>`).join('');
+      content.innerHTML = `<div class="welcome"><div><p class="eyebrow">TOKEN BALANCE</p><h2>${Number(me.user.tokens).toLocaleString()} <span>tokens</span></h2><p>Choose a pack and complete the invoice in your Telegram chat. Tokens are credited only after Telegram confirms the payment.</p></div><div class="orb">⭐</div></div><div class="metric-grid token-pack-grid">${cards}</div><p class="notice" id="payment-status">Telegram Stars (XTR) only. No card details or external payment provider.</p>`;
+      return;
+    }
     if (view === 'analytics') {
       content.innerHTML = '<div class="empty">Loading analytics…</div>';
       const data = await api('/api/analytics?days=' + analyticsRange);
@@ -210,6 +217,20 @@
   });
 
   content.addEventListener('click', async (event) => {
+    const packButton = event.target.closest('[data-buy-pack]');
+    if (packButton) {
+      const status = document.getElementById('payment-status');
+      packButton.disabled = true;
+      if (status) status.textContent = 'Creating your Telegram Stars invoice…';
+      try {
+        await apiPost('/api/payments/invoice', { packId: packButton.dataset.buyPack });
+        if (status) status.textContent = 'Invoice sent to your Telegram chat. Complete the payment there; your tokens will be credited automatically after Telegram confirms it.';
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        packButton.disabled = false;
+      }
+      return;
+    }
     const generateButton = event.target.closest('#ai-generate');
     if (generateButton) {
       const prompt = document.getElementById('ai-prompt')?.value || '';
