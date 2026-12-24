@@ -4,6 +4,7 @@ const Channel = require('./channel');
 const Referral = require('./referral');
 const ConnectedChannel = require('./connected-channel');
 const ScheduledPost = require('./scheduled-post');
+const StarsPayment = require('./stars-payment');
 
 
 module.exports = {
@@ -12,5 +13,6 @@ module.exports = {
     Channel,
     Referral,
     ConnectedChannel,
-    ScheduledPost
+    ScheduledPost,
+    StarsPayment
 };
