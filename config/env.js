@@ -40,6 +40,6 @@ module.exports = {
     NAME_BOT: process.env.BOT_NAME || 'Sullivan Post Manager',
     TELEGRAM_TOKEN: process.env.TELEGRAM_TOKEN || null,
     OWNER_ID: process.env.OWNER_ID ? process.env.OWNER_ID.trim() : null,
-    OWNER_URL: process.env.OWNER_URL || 'https://t.me/',
+    OWNER_URL: (process.env.OWNER_URL || '').trim() || 'https://t.me/baek_siyun',
     OFFICIAL_CHANNEL: process.env.OFFICIAL_CHANNEL || null
 };
