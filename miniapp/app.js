@@ -42,6 +42,30 @@
     })[char]);
   }
 
+  function zonedLocalDateTimeToUtc(value, timeZone) {
+    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+    if (!match) throw new Error('Choose a valid publication date and time.');
+    const [year, month, day, hour, minute] = match.slice(1).map(Number);
+    const target = Date.UTC(year, month - 1, day, hour, minute);
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    let guess = target;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+      const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+      const difference = target - represented;
+      guess += difference;
+      if (difference === 0) break;
+    }
+    const check = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+    if (Number(check.year) !== year || Number(check.month) !== month || Number(check.day) !== day || Number(check.hour) !== hour || Number(check.minute) !== minute) {
+      throw new Error('That local time does not exist in the selected timezone because of a clock change.');
+    }
+    return new Date(guess);
+  }
+
   async function loadOverview() {
     const [me, overview] = await Promise.all([api('/api/me'), api('/api/overview')]);
     const user = me.user;
@@ -83,7 +107,7 @@
         const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
         const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
@@ -158,7 +182,9 @@
     event.preventDefault();
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
-    const scheduledAt = new Date(document.getElementById('post-time').value);
+    let scheduledAt;
+    try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
+    catch (error) { status.textContent = error.message; return; }
     button.disabled = true;
     status.textContent = 'Saving scheduled post…';
     try {
