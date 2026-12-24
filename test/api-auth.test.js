@@ -35,7 +35,7 @@ test('rejects an invalid Telegram signature with 401, not 500', () => {
         user: JSON.stringify({ id: 42, first_name: 'Test' })
     });
     assert.throws(
-        () => authenticate(requestWith(`${initData.slice(0, -1)}x`)),
+        () => authenticate(requestWith(initData.replace(/hash=[^&]+/, `hash=${'0'.repeat(64)}`))),
         (error) => error.statusCode === 401
     );
 });
