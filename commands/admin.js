@@ -235,8 +235,8 @@ async function refunds(ctx) {
         `User: ${payment.ownerTelegramId}`,
         `Pack: ${payment.packId} · ${payment.stars} ⭐ · ${payment.tokens} tokens`,
         `Paid: ${payment.paidAt ? new Date(payment.paidAt).toISOString() : 'unknown'}`
-    ].join('\\n'));
-    await ctx.reply({ text: ['Recent refundable Stars payments:', '', ...lines].join('\\n\\n') });
+    ].join('\n'));
+    await ctx.reply({ text: ['Recent refundable Stars payments:', '', ...lines].join('\n\n') });
 }
 
 async function refund(ctx) {
@@ -247,7 +247,7 @@ async function refund(ctx) {
 
     const [paymentId] = commandArgs(ctx);
     if (!paymentId) {
-        await ctx.reply({ text: 'Usage: /refund <payment_id>\\nUse /refunds to list refundable payments.' });
+        await ctx.reply({ text: 'Usage: /refund <payment_id>\nUse /refunds to list refundable payments.' });
         return;
     }
 
@@ -260,7 +260,7 @@ async function refund(ctx) {
                 `User: ${result.ownerTelegramId}`,
                 `Refunded: ${result.stars} ⭐`,
                 `Revoked: ${result.tokens} tokens`
-            ].join('\\n')
+            ].join('\n')
         });
         await ctx.api.sendMessage({
             chat_id: Number(result.ownerTelegramId),
