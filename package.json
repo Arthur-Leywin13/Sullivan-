@@ -27,5 +27,8 @@
     "sqlite3": {
       "tar": "^8.0.2"
     }
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true
   }
 }
