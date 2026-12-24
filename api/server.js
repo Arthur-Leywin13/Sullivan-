@@ -148,7 +148,7 @@ async function handleRequest(req, res) {
             try {
                 const result = await generateText({
                     prompt: body.prompt,
-                    systemPrompt: typeof body.systemPrompt === 'string' ? body.systemPrompt.slice(0, 1000) : undefined
+                    
                 });
                 return sendJson(res, 200, {
                     result: result.text,
