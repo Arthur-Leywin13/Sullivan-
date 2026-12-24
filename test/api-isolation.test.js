@@ -85,7 +85,7 @@ test('user A can only read user A channels and scheduled posts', async () => {
     assert.equal(postsResponse.status, 200);
     const posts = await postsResponse.json();
     assert.equal(posts.posts.length, 1);
-    assert.equal(posts.posts[0].channelTelegramId, '-1001001');
+    assert.equal(posts.posts[0].channelTelegramId, -1001001);
 });
 
 test('user B cannot read user A channels or scheduled posts', async () => {
@@ -98,5 +98,5 @@ test('user B cannot read user A channels or scheduled posts', async () => {
     assert.equal(postsResponse.status, 200);
     const posts = await postsResponse.json();
     assert.equal(posts.posts.length, 1);
-    assert.equal(posts.posts[0].channelTelegramId, '-1002002');
+    assert.equal(posts.posts[0].channelTelegramId, -1002002);
 });
