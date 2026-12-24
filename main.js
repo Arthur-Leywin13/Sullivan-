@@ -31,7 +31,9 @@ const {
     myDashboard,
     addChannelCommand,
     setLanguage,
-    referral
+    referral,
+    terms,
+    paySupport
 } = require('./commands/start');
 const {
     makePost: startPost,
@@ -79,6 +81,8 @@ bot.hears('˹ sᴄʜᴇᴅᴜʟᴇᴅ ᴘᴏsᴛ ˼', scheduledPost);
 bot.hears('˹ ᴄᴀɴᴄᴇʟ ˼', cancelPost);
 bot.hears('˹ ᴛᴏᴘ ᴜᴘ ˼', topUp);
 bot.command('topup', topUp);
+bot.command('terms', terms);
+bot.command('paysupport', paySupport);
 
 bot.on('callback_query', handleCallback);
 bot.on('callback_query', async (ctx) => {
