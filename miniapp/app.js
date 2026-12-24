@@ -34,7 +34,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
+      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_buttons: 'Check button labels and HTTP(S) URLs.', post_send_failed: 'Send failed or is uncertain. Check Telegram before retrying; any repeats may already be scheduled.', invalid_post: 'Check the message, repeat interval and publication date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
       throw new Error(messages[data.error] || data.error || 'The request could not be completed. Please try again.');
     }
     return data;
@@ -111,7 +111,7 @@
         const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
         const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule post</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Create a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-ai-prompt">AI writing instructions (optional)</label><textarea id="post-ai-prompt" rows="2" maxlength="2500" placeholder="Describe the post or the rewrite…"></textarea><button type="button" class="quick-card" id="post-ai-generate">✦ Generate / rewrite message · 10 tokens</button><small class="notice">Each generation uses 10 tokens and your daily allowance.</small><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><div id="post-buttons"></div><button type="button" class="quick-card" id="add-url-button">+ Add URL button</button><div id="post-variants"></div><button type="button" class="quick-card" id="add-variant">+ Add repeat with different wording</button><label for="repeat-interval" id="repeat-label" hidden>Minutes between posts</label><input id="repeat-interval" type="number" min="1" max="43200" value="1440" hidden><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local"><button class="action-button" type="submit" data-mode="now">Send now</button><button class="action-button" type="submit" data-mode="schedule">Schedule post</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
@@ -230,10 +230,12 @@
     event.preventDefault();
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
+    const mode = event.submitter && event.submitter.dataset.mode === 'now' ? 'now' : 'schedule';
     let scheduledAt;
-    try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
+    try { scheduledAt = mode === 'now' ? new Date() : zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
     catch (error) { status.textContent = error.message; return; }
-    button.disabled = true;
+    const submitButtons = event.target.querySelectorAll('button[type="submit"]');
+    submitButtons.forEach(b => { b.disabled = true; });
     status.textContent = 'Preparing your post…';
     try {
       let mediaFileId = null;
@@ -256,17 +258,69 @@
         channelTelegramId: document.getElementById('post-channel').value,
         text: document.getElementById('post-text').value,
         scheduledAt: scheduledAt.toISOString(),
-        mediaFileId
+        mediaFileId, mode,
+        buttons: Array.from(document.querySelectorAll('.url-button-row')).map(row => ({ text: row.querySelector('.url-text').value, url: row.querySelector('.url-url').value })),
+        variants: Array.from(document.querySelectorAll('.variant-text')).map(el => el.value),
+        intervalMinutes: Number(document.getElementById('repeat-interval').value)
       });
-      status.textContent = 'Post scheduled successfully.';
+      status.textContent = mode === 'now' ? 'Post sent successfully.' : 'Post scheduled successfully.';
       await showView('posts');
     } catch (error) {
       status.textContent = error.message;
-      button.disabled = false;
+      submitButtons.forEach(b => { b.disabled = false; });
     }
   });
 
   content.addEventListener('click', async (event) => {
+    const target = event.target;
+    if (target.closest('#add-url-button')) {
+      const list = document.getElementById('post-buttons');
+      if (list.children.length >= 5) return;
+      const row = document.createElement('div');
+      row.className = 'url-button-row';
+      row.innerHTML = '<label>Button text<input class="url-text" maxlength="64" required></label><label>URL<input class="url-url" type="url" placeholder="https://example.com" required></label><button type="button" class="remove-composer-row">Remove button</button>';
+      list.appendChild(row); return;
+    }
+    if (target.closest('#add-variant')) {
+      const list = document.getElementById('post-variants');
+      if (list.children.length >= 5) return;
+      const row = document.createElement('div');
+      row.className = 'variant-row';
+      row.innerHTML = '<label>Repeat wording<textarea class="variant-text" rows="4" maxlength="4000" required></textarea></label><button type="button" class="ai-variant">✦ Generate variation · 10 tokens</button><button type="button" class="remove-composer-row">Remove repeat</button>';
+      list.appendChild(row);
+      document.getElementById('repeat-interval').hidden = false;
+      document.getElementById('repeat-label').hidden = false;
+      return;
+    }
+    if (target.closest('.remove-composer-row')) {
+      const row = target.closest('.url-button-row, .variant-row');
+      if (row) row.parentNode.removeChild(row);
+      if (!document.getElementById('post-variants').children.length) {
+        document.getElementById('repeat-interval').hidden = true;
+        document.getElementById('repeat-label').hidden = true;
+      }
+      return;
+    }
+    const aiComposer = target.closest('#post-ai-generate, .ai-variant');
+    if (aiComposer) {
+      const status = document.getElementById('post-status');
+      const message = document.getElementById('post-text');
+      const prompt = document.getElementById('post-ai-prompt').value.trim();
+      const variant = aiComposer.classList.contains('ai-variant');
+      if (!prompt && !message.value.trim()) { status.textContent = 'Enter instructions or a message first.'; return; }
+      const instruction = variant ? 'Rewrite this Telegram post with different wording, preserving its meaning. Return only the post.\\n' + message.value + '\\nInstructions: ' + prompt : 'Write or rewrite a Telegram post. Return only the post.\\nInstructions: ' + prompt + '\\nExisting text: ' + message.value;
+      aiComposer.disabled = true;
+      status.textContent = 'Generating with AI…';
+      try {
+        const data = await apiPost('/api/ai/generate', { prompt: instruction.slice(0, 3000) });
+        const field = variant ? aiComposer.closest('.variant-row').querySelector('.variant-text') : message;
+        field.value = data.result;
+        status.textContent = data.balance === null ? 'Generated · Owner account' : 'Generated · ' + data.tokenCost + ' tokens used · ' + data.balance + ' remaining';
+      } catch (error) { status.textContent = error.message; }
+      finally { aiComposer.disabled = false; }
+      return;
+    }
+
     const telegramLinkButton = event.target.closest('[data-open-telegram-url]');
     if (telegramLinkButton) {
       const url = telegramLinkButton.dataset.openTelegramUrl;
