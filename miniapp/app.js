@@ -72,9 +72,17 @@
       content.innerHTML = '<div class="empty">Loading…</div>';
       const result = await api(view === 'channels' ? '/api/channels' : '/api/posts');
       const items = view === 'channels' ? result.channels : result.posts;
-      content.innerHTML = items.length ? '<div class="data-list">' + items.map((item) => view === 'channels'
-        ? `<article class="data-row"><div><strong>${escapeHtml(item.name)}</strong><div class="notice">${item.username ? '@' + escapeHtml(item.username) : escapeHtml(item.telegramChatId)}</div></div><span>${item.canPost ? 'Can post' : 'Check permissions'}</span></article>`
-        : `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
+      if (view === 'channels') {
+        const botInfo = await api('/api/bot-info');
+        const addAction = `<div class="section-heading"><div><p class="eyebrow">TELEGRAM DESTINATIONS</p><h2>Connected channels</h2></div><a class="action-link" href="${escapeHtml(botInfo.addChannelUrl)}" target="_blank" rel="noopener">＋ Add channel</a></div>`;
+        const list = items.length ? '<div class="data-list">' + items.map((item) =>
+          `<article class="data-row"><div><strong>${escapeHtml(item.name)}</strong><div class="notice">${item.username ? '@' + escapeHtml(item.username) : escapeHtml(item.telegramChatId)}</div></div><span class="channel-state">${item.canPost ? 'Posting enabled' : 'Check permissions'}</span></article>`).join('') + '</div>'
+          : '<div class="empty">No channel connected yet. Add Sullivan as an administrator to a channel, then return here. Telegram will synchronize it automatically.</div>';
+        content.innerHTML = addAction + list;
+      } else {
+        content.innerHTML = items.length ? '<div class="data-list">' + items.map((item) =>
+          `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet. Create and schedule posts in the Sullivan Telegram bot.</div>';
+      }
       return;
     }
     const messages = {
