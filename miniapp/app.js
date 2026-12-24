@@ -1,15 +1,17 @@
 (() => {
-  const telegram = window.Telegram?.WebApp;
-  telegram?.ready();
-  telegram?.expand();
+  const telegram = window.Telegram && window.Telegram.WebApp;
+  if (telegram && typeof telegram.ready === 'function') telegram.ready();
+  if (telegram && typeof telegram.expand === 'function') telegram.expand();
 
-  const API_BASE = document.querySelector('meta[name="api-base"]')?.content || '';
+  const apiBaseMeta = document.querySelector('meta[name="api-base"]');
+  const API_BASE = apiBaseMeta ? apiBaseMeta.content : '';
   const content = document.getElementById('content');
-  document.getElementById('boot-status')?.remove();
+  const bootStatus = document.getElementById('boot-status');
+  if (bootStatus && bootStatus.parentNode) bootStatus.parentNode.removeChild(bootStatus);
   const title = document.getElementById('page-title');
   const userLabel = document.getElementById('user-label');
   const notice = document.getElementById('notice');
-  let initData = telegram?.initData || '';
+  let initData = telegram && telegram.initData ? telegram.initData : '';
   let analyticsRange = 30;
 
   async function api(path) {
@@ -39,7 +41,7 @@
   }
 
   function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
   }
@@ -234,7 +236,7 @@
     if (telegramLinkButton) {
       const url = telegramLinkButton.dataset.openTelegramUrl;
       try {
-        if (telegram?.openTelegramLink) telegram.openTelegramLink(url);
+        if (telegram && typeof telegram.openTelegramLink === 'function') telegram.openTelegramLink(url);
         else window.open(url, '_blank', 'noopener,noreferrer');
       } catch (error) {
         const status = document.getElementById('payment-status');
@@ -258,7 +260,8 @@
     }
     const generateButton = event.target.closest('#ai-generate');
     if (generateButton) {
-      const prompt = document.getElementById('ai-prompt')?.value || '';
+      const promptElement = document.getElementById('ai-prompt');
+      const prompt = promptElement ? promptElement.value : '';
       const status = document.getElementById('ai-status');
       const resultBox = document.getElementById('ai-result');
       if (!prompt.trim()) { status.textContent = 'Write a prompt first.'; return; }
@@ -274,7 +277,8 @@
       return;
     }
     if (event.target.closest('#ai-copy')) {
-      const text = document.querySelector('#ai-result article p')?.innerText || '';
+      const resultParagraph = document.querySelector('#ai-result article p');
+      const text = resultParagraph ? resultParagraph.innerText : '';
       try { await navigator.clipboard.writeText(text); document.getElementById('ai-status').textContent = 'Copied.'; }
       catch { document.getElementById('ai-status').textContent = 'Copy is unavailable in this browser.'; }
       return;
