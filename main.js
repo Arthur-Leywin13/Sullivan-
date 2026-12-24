@@ -7,6 +7,8 @@ const { saveConnectedChannel, removeConnectedChannel } = require('./lib/channels
 const { startScheduledPostRunner } = require('./lib/scheduled-posts');
 const { startPlanNotificationRunner } = require('./lib/plan-notifications');
 const { isOwnerId } = require('./lib/owner');
+const { createTokenInvoice, answerPreCheckoutQuery, deliverSuccessfulPayment } = require('./lib/stars-payments');
+const { User } = require('./src/models');
 const {
     help,
     support: supportCommand,
@@ -76,14 +78,41 @@ bot.hears('˹ ᴍʏ ᴅᴀsʜʙᴏᴀʀᴅ ˼', myDashboard);
 bot.hears('˹ sᴄʜᴇᴅᴜʟᴇᴅ ᴘᴏsᴛ ˼', scheduledPost);
 bot.hears('˹ ᴄᴀɴᴄᴇʟ ˼', cancelPost);
 bot.hears('˹ ᴛᴏᴘ ᴜᴘ ˼', topUp);
+bot.command('topup', topUp);
 
 bot.on('callback_query', handleCallback);
-bot.on('callback_query', (ctx) => {
-    if (ctx.callbackQuery?.data?.startsWith('language:')) {
-        return setLanguage(ctx);
+bot.on('callback_query', async (ctx) => {
+    if (ctx.callbackQuery?.data?.startsWith('language:')) return setLanguage(ctx);
+    const packId = ctx.callbackQuery?.data?.startsWith('token_pack:') ? ctx.callbackQuery.data.slice('token_pack:'.length) : null;
+    if (!packId) return;
+    await ctx.answerCallbackQuery?.();
+    try {
+        const telegramUserId = ctx.callbackQuery.from.id;
+        const chatId = ctx.callbackQuery.message?.chat?.id || telegramUserId;
+        await createTokenInvoice(telegramUserId, chatId, packId);
+    } catch (error) {
+        console.error('Could not create Telegram Stars invoice:', error);
+        await ctx.api.sendMessage({ chat_id: ctx.callbackQuery.from.id, text: 'Could not create that invoice. Please try again shortly.' }).catch(() => {});
     }
 });
 bot.use(async (ctx, next) => {
+    const preCheckoutQuery = ctx.update?.pre_checkout_query;
+    if (preCheckoutQuery) {
+        try { await answerPreCheckoutQuery(preCheckoutQuery); }
+        catch (error) { console.error('Could not answer Telegram Stars pre-checkout:', error); }
+        return;
+    }
+    const paymentMessage = ctx.update?.message;
+    if (paymentMessage?.successful_payment) {
+        try {
+            const result = await deliverSuccessfulPayment(paymentMessage);
+            if (result.credited) {
+                const user = await User.findByPk(String(paymentMessage.from.id));
+                await ctx.api.sendMessage({ chat_id: paymentMessage.chat.id, text: `Payment confirmed! ${result.tokens.toLocaleString('en-US')} tokens have been added. Your balance is now ${user?.jetons ?? 'updated'}. ⭐` });
+            }
+        } catch (error) { console.error('Could not deliver Telegram Stars payment:', error); }
+        return;
+    }
     if (await handleMessage(ctx)) return;
     await next();
 });
