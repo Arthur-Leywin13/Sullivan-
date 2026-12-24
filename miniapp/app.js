@@ -4,7 +4,7 @@
   telegram?.expand();
 
   const API_BASE = document.querySelector('meta[name="api-base"]')?.content || '';
-  const content = document.getElementById('content');
+  const content = document.getElementById('content');\n  document.getElementById('boot-status')?.remove();
   const title = document.getElementById('page-title');
   const userLabel = document.getElementById('user-label');
   const notice = document.getElementById('notice');
