@@ -279,8 +279,9 @@ async function handleRequest(req, res) {
             const body = await readJsonBody(req, 12000);
             const text = typeof body.text === 'string' ? body.text.trim() : '';
             const channelTelegramId = typeof body.channelTelegramId === 'string' ? body.channelTelegramId : String(body.channelTelegramId || '');
-            const scheduledAt = new Date(body.scheduledAt);
-            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 60_000) {
+            const immediate = body.immediate === true;
+            const scheduledAt = immediate ? new Date() : new Date(body.scheduledAt);
+            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || (!immediate && scheduledAt.getTime() < Date.now() + 60_000)) {
                 return sendJson(res, 400, { error: 'invalid_post' });
             }
             const channel = await ConnectedChannel.findOne({
@@ -288,6 +289,18 @@ async function handleRequest(req, res) {
             });
             if (!channel) return sendJson(res, 403, { error: 'channel_not_available' });
             if (body.mediaFileId != null && (typeof body.mediaFileId !== 'string' || body.mediaFileId.length > 512)) return sendJson(res, 400, { error: 'invalid_media' });
+            const buttons = body.buttons == null ? [] : body.buttons;
+            if (!Array.isArray(buttons) || buttons.length > 8) return sendJson(res, 400, { error: 'invalid_buttons' });
+            const rows = [];
+            for (const button of buttons) {
+                if (!button || typeof button.text !== 'string' || !button.text.trim() || button.text.length > 64 || typeof button.url !== 'string' || button.url.length > 2048) return sendJson(res, 400, { error: 'invalid_buttons' });
+                let link;
+                try { link = new URL(button.url); } catch { return sendJson(res, 400, { error: 'invalid_buttons' }); }
+                if (!['https:', 'http:'].includes(link.protocol) || !link.hostname || link.username || link.password) return sendJson(res, 400, { error: 'invalid_buttons' });
+                rows.push([{ text: button.text.trim(), url: link.href }]);
+            }
+            const replyMarkup = rows.length ? JSON.stringify({ inline_keyboard: rows }) : null;
+            if (immediate && !telegramApi) return sendJson(res, 503, { error: 'bot_unavailable' });
             const messageBuilder = new RichMessageBuilder();
             if (body.mediaFileId) messageBuilder.photo({ type: 'photo', media: body.mediaFileId });
             const richMessage = messageBuilder.paragraph(text).build();
@@ -296,8 +309,21 @@ async function handleRequest(req, res) {
                 channelTelegramId,
                 richMessage: JSON.stringify(richMessage),
                 scheduledAt,
-                status: 'scheduled'
+                replyMarkup,
+                status: immediate ? 'processing' : 'scheduled'
             });
+            if (immediate) {
+                try {
+                    const params = { chat_id: Number(channelTelegramId), rich_message: richMessage };
+                    if (replyMarkup) params.reply_markup = JSON.parse(replyMarkup);
+                    await telegramApi.sendRichMessage(params);
+                    await post.update({ status: 'sent' });
+                } catch (error) {
+                    await post.update({ status: 'failed' });
+                    console.error('Immediate post failed or delivery uncertain:', error);
+                    return sendJson(res, 502, { error: 'delivery_uncertain' });
+                }
+            }
             return sendJson(res, 201, { post: { id: post.id, channelTelegramId, scheduledAt: post.scheduledAt, status: post.status } });
         }
 
