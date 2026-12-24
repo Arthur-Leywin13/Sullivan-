@@ -9,6 +9,7 @@
   const userLabel = document.getElementById('user-label');
   const notice = document.getElementById('notice');
   let initData = telegram?.initData || '';
+  let analyticsRange = 30;
 
   async function api(path) {
     if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
@@ -116,7 +117,7 @@
     }
     if (view === 'analytics') {
       content.innerHTML = '<div class="empty">Loading analytics…</div>';
-      const data = await api('/api/analytics?days=30');
+      const data = await api('/api/analytics?days=' + analyticsRange);
       const metrics = [
         ['TOTAL POSTS', data.totals.total],
         ['PUBLISHED', data.totals.sent],
@@ -127,7 +128,7 @@
       const maxSent = Math.max(1, ...data.activity.map((point) => point.sent));
       const bars = data.activity.map((point) => `<div class="activity-bar"><span title="${escapeHtml(point.date)}: ${point.sent} published" style="height:${Math.max(3, Math.round(point.sent / maxSent * 100))}%"></span><small>${escapeHtml(point.date.slice(5))}</small></div>`).join('');
       const channelRows = data.channels.length ? data.channels.map((channel) => `<article class="data-row"><div><strong>${escapeHtml(channel.name)}</strong><div class="notice">${channel.total} posts · ${channel.sent} published · ${channel.scheduled} scheduled · ${channel.failed} failed</div></div><span class="channel-state">${channel.total ? Math.round(channel.sent / channel.total * 100) : 0}% sent</span></article>`).join('') : '<div class="empty">No channel activity yet.</div>';
-      content.innerHTML = `<div class="metric-grid analytics-grid">${cards}</div><section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING ACTIVITY</p><h2>Last 30 days</h2></div><span class="notice">Timezone: ${escapeHtml(data.timeZone)}</span></div><div class="activity-chart">${bars}</div><p class="notice">Daily successful publications. Telegram Bot API does not provide reliable channel post view counts here.</p></section><section class="metric analytics-channels"><div class="section-heading"><div><p class="eyebrow">CHANNEL BREAKDOWN</p><h2>Performance by channel</h2></div></div><div class="data-list">${channelRows}</div></section>`;
+      content.innerHTML = `<div class="metric-grid analytics-grid">${cards}</div><section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING ACTIVITY</p><h2>Last ${analyticsRange} days</h2></div><select id="analytics-range" aria-label="Analytics date range"><option value="7" ${analyticsRange === 7 ? 'selected' : ''}>7 days</option><option value="30" ${analyticsRange === 30 ? 'selected' : ''}>30 days</option><option value="90" ${analyticsRange === 90 ? 'selected' : ''}>90 days</option></select><span class="notice">Timezone: ${escapeHtml(data.timeZone)}</span></div><div class="activity-chart">${bars}</div><p class="notice">Daily successful publications. Telegram Bot API does not provide reliable channel post view counts here.</p></section><section class="metric analytics-channels"><div class="section-heading"><div><p class="eyebrow">CHANNEL BREAKDOWN</p><h2>Performance by channel</h2></div></div><div class="data-list">${channelRows}</div></section>`;
       return;
     }
     if (view === 'settings') {
@@ -151,6 +152,13 @@
     const button = event.target.closest('[data-view]');
     if (!button) return;
     showView(button.dataset.view).catch((error) => {
+      content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
+    });
+  });
+  content.addEventListener('change', (event) => {
+    if (event.target.id !== 'analytics-range') return;
+    analyticsRange = Number(event.target.value);
+    showView('analytics').catch((error) => {
       content.innerHTML = '<div class="empty error">' + escapeHtml(error.message) + '</div>';
     });
   });
