@@ -9,7 +9,7 @@ const { spendTokens, addTokens } = require('../lib/tokens');
 const { generateText } = require('../lib/ai/groq');
 const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 
-const PORT = Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001);
+const PORT = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
 const MINIAPP_DIR = path.join(__dirname, '..', 'miniapp');
