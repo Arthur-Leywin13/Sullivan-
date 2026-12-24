@@ -30,7 +30,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', invalid_prompt: 'Enter a prompt of up to 6,000 characters.' };
+      const messages = { ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.' };
       throw new Error(messages[data.error] || 'AI generation failed. Please try again.');
     }
     return data;
@@ -58,7 +58,8 @@
     const labels = { overview: 'Overview', ai: 'AI Studio', posts: 'Posts', channels: 'Channels', calendar: 'Calendar', analytics: 'Analytics', subscription: 'Subscription', settings: 'Settings' };
     title.textContent = labels[view] || 'Overview';
     if (view === 'ai') {
-      content.innerHTML = `<div class="welcome"><div><p class="eyebrow">SULLIVAN INTELLIGENCE</p><h2>Make your next <span>post stand out.</span></h2><p>Describe what you want to publish. Review and edit the generated result before using it.</p></div><div class="orb">✦</div></div><section class="metric"><label for="ai-prompt">YOUR PROMPT</label><textarea id="ai-prompt" rows="6" maxlength="6000" placeholder="Example: Write an engaging Telegram post announcing our new product…"></textarea><button class="quick-card" id="ai-generate" type="button"><strong>✦ Generate content</strong><small>Uses your Sullivan token balance</small></button><p class="notice" id="ai-status">AI provider: Groq · Model: openai/gpt-oss-120b</p><div id="ai-result"></div></section>`;
+      content.innerHTML = `<div class="welcome"><div><p class="eyebrow">SULLIVAN INTELLIGENCE</p><h2>Make your next <span>post stand out.</span></h2><p>Describe what you want to publish. Review and edit the generated result before using it.</p></div><div class="orb">✦</div></div><section class="metric"><label for="ai-prompt">YOUR PROMPT</label><textarea id="ai-prompt" rows="6" maxlength="3000" placeholder="Example: Write an engaging Telegram post announcing our new product…"></textarea><button class="quick-card" id="ai-generate" type="button"><strong>✦ Generate content · 10 tokens</strong><small>Uses your Sullivan token balance</small></button><p class="notice" id="ai-status">Loading your daily AI allowance…</p><div id="ai-result"></div></section>`;
+      api('/api/ai/quota').then((quota) => { const status = document.getElementById('ai-status'); if (status) status.textContent = 'Daily allowance: ' + quota.remaining + '/' + quota.dailyLimit + ' generations remaining.'; }).catch(() => {});
       return;
     }
     if (view === 'overview') {
@@ -105,7 +106,7 @@
       try {
         const data = await apiPost('/api/ai/generate', { prompt });
         resultBox.innerHTML = `<article class="metric"><span>GENERATED DRAFT</span><p>${escapeHtml(data.result).replace(/\\n/g, '<br>')}</p><button type="button" class="quick-card" id="ai-copy"><strong>Copy result</strong></button></article>`;
-        status.textContent = data.balance === null ? 'Generated · Owner account' : `Generated · ${data.tokenCost} tokens used · ${data.balance} remaining`;
+        status.textContent = data.balance === null ? 'Generated · Owner account' : `Generated · ${data.tokenCost} tokens used · ${data.balance} remaining · ${data.quota.remaining}/${data.quota.dailyLimit} AI generations left today`;
       } catch (error) { status.textContent = error.message; }
       finally { generateButton.disabled = false; }
       return;
