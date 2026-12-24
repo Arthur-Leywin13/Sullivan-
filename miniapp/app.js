@@ -13,6 +13,44 @@
   const notice = document.getElementById('notice');
   let initData = telegram && telegram.initData ? telegram.initData : '';
   let analyticsRange = 30;
+  let currentLanguage = 'en';
+
+  const translations = {
+    fr: { 'Overview':'Vue générale','AI Studio':'Studio IA','Posts':'Publications','Calendar':'Calendrier','Channels':'Chaînes','Analytics':'Statistiques','Subscription':'Abonnement','Settings':'Paramètres','Profile':'Profil','YOUR CONTENT WORKSPACE':'VOTRE ESPACE DE CONTENU','Publish with':'Publiez avec','precision.':'précision.','Manage your channels, prepare posts and keep your publishing schedule in control.':'Gérez vos chaînes, préparez vos publications et maîtrisez votre calendrier.','PLAN':'FORFAIT','Your current subscription':'Votre abonnement actuel','AVAILABLE TOKENS':'JETONS DISPONIBLES','AI usage balance':'Solde utilisable pour l’IA','CONNECTED CHANNELS':'CHAÎNES CONNECTÉES','Channels you manage':'Chaînes que vous gérez','SCHEDULED POSTS':'PUBLICATIONS PROGRAMMÉES','Waiting to be published':'En attente de publication','Connected securely through Telegram.':'Connexion sécurisée via Telegram.','General settings':'Paramètres généraux','Language':'Langue','Timezone (IANA)':'Fuseau horaire (IANA)','Default publishing channel':'Chaîne de publication par défaut','Save settings':'Enregistrer les paramètres','Settings saved successfully.':'Paramètres enregistrés.','ACCESS & SECURITY':'ACCÈS ET SÉCURITÉ','Channel permissions':'Autorisations des chaînes','My account':'Mon compte','Telegram ID':'ID Telegram','Username':'Nom d’utilisateur','Name':'Nom','Current plan':'Forfait actuel','Token balance':'Solde de jetons','Plan expiration':'Expiration du forfait','No expiration date':'Aucune date d’expiration','Referral code':'Code de parrainage' },
+    es: { 'Overview':'Resumen','AI Studio':'Estudio IA','Posts':'Publicaciones','Calendar':'Calendario','Channels':'Canales','Analytics':'Analíticas','Subscription':'Suscripción','Settings':'Ajustes','Profile':'Perfil','YOUR CONTENT WORKSPACE':'TU ESPACIO DE CONTENIDO','Publish with':'Publica con','precision.':'precisión.','General settings':'Ajustes generales','Language':'Idioma','Timezone (IANA)':'Zona horaria (IANA)','Default publishing channel':'Canal de publicación predeterminado','Save settings':'Guardar ajustes','Settings saved successfully.':'Ajustes guardados.','My account':'Mi cuenta','Telegram ID':'ID de Telegram','Username':'Nombre de usuario','Name':'Nombre','Current plan':'Plan actual','Token balance':'Saldo de tokens','Plan expiration':'Vencimiento del plan','No expiration date':'Sin fecha de vencimiento','Referral code':'Código de referido' },
+    hi: { 'Overview':'अवलोकन','AI Studio':'AI स्टूडियो','Posts':'पोस्ट','Calendar':'कैलेंडर','Channels':'चैनल','Analytics':'विश्लेषण','Subscription':'सदस्यता','Settings':'सेटिंग्स','Profile':'प्रोफ़ाइल','General settings':'सामान्य सेटिंग्स','Language':'भाषा','Timezone (IANA)':'समय क्षेत्र (IANA)','Default publishing channel':'डिफ़ॉल्ट प्रकाशन चैनल','Save settings':'सेटिंग्स सहेजें','My account':'मेरा खाता','Telegram ID':'टेलीग्राम ID','Username':'उपयोगकर्ता नाम','Name':'नाम','Current plan':'वर्तमान योजना','Token balance':'टोकन बैलेंस','Plan expiration':'योजना समाप्ति','No expiration date':'कोई समाप्ति तिथि नहीं','Referral code':'रेफ़रल कोड' }
+  };
+
+  function translateNode(node) {
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    const value = node.nodeValue.trim();
+    const dictionary = translations[currentLanguage] || {};
+    if (dictionary[value]) node.nodeValue = node.nodeValue.replace(value, dictionary[value]);
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = currentLanguage;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateNode(walker.currentNode);
+    document.querySelectorAll('[data-i18n]').forEach((element) => {
+      const key = element.dataset.i18n;
+      if (translations[currentLanguage]?.[key]) element.textContent = translations[currentLanguage][key];
+    });
+  }
+
+  const languageObserver = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateNode(record.target);
+      for (const node of record.addedNodes || []) {
+        if (node.nodeType === Node.TEXT_NODE) translateNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) {
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) translateNode(walker.currentNode);
+        }
+      }
+    }
+  });
+  languageObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   async function api(path) {
     if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
@@ -34,7 +72,8 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
+      applyLanguage();
+    const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
       throw new Error(messages[data.error] || data.error || 'The request could not be completed. Please try again.');
     }
     return data;
@@ -74,6 +113,8 @@
     const [me, overview] = await Promise.all([api('/api/me'), api('/api/overview')]);
     const user = me.user;
     userLabel.textContent = user.firstName || ('User ' + user.telegramId);
+    currentLanguage = ['en', 'fr', 'es', 'hi'].includes(user.language) ? user.language : 'en';
+    applyLanguage();
     document.getElementById('plan-value').textContent = overview.plan;
     document.getElementById('token-value').textContent = overview.tokens;
     document.getElementById('channel-value').textContent = overview.channelCount;
@@ -83,8 +124,22 @@
 
   async function showView(view) {
     document.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
-    const labels = { overview: 'Overview', ai: 'AI Studio', posts: 'Posts', channels: 'Channels', calendar: 'Calendar', analytics: 'Analytics', subscription: 'Subscription', settings: 'Settings' };
+    const labels = { overview: 'Overview', ai: 'AI Studio', posts: 'Posts', channels: 'Channels', calendar: 'Calendar', analytics: 'Analytics', subscription: 'Subscription', settings: 'Settings', profile: 'Profile' };
     title.textContent = labels[view] || 'Overview';
+    if (view === 'profile') {
+      content.innerHTML = '<div class="empty">Loading profile…</div>';
+      const result = await api('/api/me');
+      const user = result.user;
+      const rows = [
+        ['Name', user.firstName || '—'], ['Username', user.username ? '@' + user.username : '—'],
+        ['Telegram ID', user.telegramId], ['Current plan', user.plan],
+        ['Token balance', Number(user.tokens || 0).toLocaleString()],
+        ['Plan expiration', user.planExpiresAt ? new Date(user.planExpiresAt).toLocaleString() : 'No expiration date']
+      ];
+      content.innerHTML = `<section class="metric"><p class="eyebrow">SULLIVAN ACCOUNT</p><h2>My account</h2><div class="data-list">${rows.map(([label, value]) => `<article class="data-row"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(value)}</span></article>`).join('')}</div><p class="notice">Your token balance is read directly from the same Sullivan account used by the Telegram bot.</p></section>`;
+      applyLanguage();
+      return;
+    }
     if (view === 'ai') {
       content.innerHTML = `<div class="welcome"><div><p class="eyebrow">SULLIVAN INTELLIGENCE</p><h2>Make your next <span>post stand out.</span></h2><p>Describe what you want to publish. Review and edit the generated result before using it.</p></div><div class="orb">✦</div></div><section class="metric"><label for="ai-prompt">YOUR PROMPT</label><textarea id="ai-prompt" rows="6" maxlength="3000" placeholder="Example: Write an engaging Telegram post announcing our new product…"></textarea><button class="quick-card" id="ai-generate" type="button"><strong>✦ Generate content · 10 tokens</strong><small>Uses your Sullivan token balance</small></button><p class="notice" id="ai-status">Loading your daily AI allowance…</p><div id="ai-result"></div></section>`;
       api('/api/ai/quota').then((quota) => { const status = document.getElementById('ai-status'); if (status) status.textContent = 'Daily allowance: ' + quota.remaining + '/' + quota.dailyLimit + ' generations remaining.'; }).catch(() => {});
@@ -218,7 +273,9 @@
           notifyOnPostSent: document.getElementById('settings-sent').checked,
           notifyOnPostFailed: document.getElementById('settings-failed').checked
         });
-        status.textContent = 'Settings saved successfully.';
+        currentLanguage = document.getElementById('settings-language').value;
+        status.textContent = currentLanguage === 'fr' ? 'Paramètres enregistrés.' : currentLanguage === 'es' ? 'Ajustes guardados.' : currentLanguage === 'hi' ? 'सेटिंग्स सहेजी गईं।' : 'Settings saved successfully.';
+        applyLanguage();
       } catch (error) {
         status.textContent = error.message;
       } finally {
