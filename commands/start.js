@@ -485,7 +485,7 @@ async function terms(ctx) {
             'Tokens are linked to the Telegram account that paid and cannot be transferred between accounts.',
             'Do not pay if the pack, price, or account shown in the invoice is incorrect.',
             'For a payment problem, missing tokens, or a refund request, use /paysupport. Refunds are handled in accordance with Telegram rules and applicable law.'
-        ].join('\\n')
+        ].join('\n')
     });
 }
 
