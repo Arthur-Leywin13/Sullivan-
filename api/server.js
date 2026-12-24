@@ -128,7 +128,6 @@ async function getOrCreateTelegramUser(telegramUser) {
     const updates = {};
     if (user.firstName !== (telegramUser.first_name || null)) updates.firstName = telegramUser.first_name || null;
     if (user.username !== (telegramUser.username || null)) updates.username = telegramUser.username || null;
-    if (telegramUser.language_code && user.language !== telegramUser.language_code) updates.language = telegramUser.language_code;
     if (Object.keys(updates).length) await user.update(updates);
     return user;
 }
