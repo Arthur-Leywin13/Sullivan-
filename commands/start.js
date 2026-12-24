@@ -475,6 +475,29 @@ async function topUp(ctx) {
 }
 
 
+async function terms(ctx) {
+    await ctx.reply({
+        text: [
+            'SULLIVAN — TOKEN PURCHASE TERMS',
+            '',
+            'Token packs are digital goods delivered to your Sullivan account after Telegram confirms a successful Stars payment.',
+            'Prices are shown in Telegram Stars (XTR) before you confirm the purchase.',
+            'Tokens are linked to the Telegram account that paid and cannot be transferred between accounts.',
+            'Do not pay if the pack, price, or account shown in the invoice is incorrect.',
+            'For a payment problem, missing tokens, or a refund request, use /paysupport. Refunds are handled in accordance with Telegram rules and applicable law.'
+        ].join('\\n')
+    });
+}
+
+async function paySupport(ctx) {
+    await ctx.reply({
+        text: 'Need help with a Telegram Stars payment or missing tokens? Contact Sullivan support and include the payment date, pack, and Telegram payment receipt. Never send your Telegram login code or bot token.',
+        reply_markup: {
+            inline_keyboard: [[{ text: 'Contact Sullivan support', url: OWNER_URL }]]
+        }
+    });
+}
+
 async function myDashboard(ctx) {
     const telegramUser = ctx.from || ctx.message?.from;
     if (!telegramUser?.id) return;
@@ -607,6 +630,8 @@ module.exports = {
     topUp,
     myDashboard,
     addChannelCommand,
+    terms,
+    paySupport,
     referral,
     mainKeyboard,
     pricingKeyboard
