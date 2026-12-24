@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="Sullivan Post Manager Telegram Mini App">
+  <title>Sullivan — Post Manager</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Sullivan home"><span class="brand-mark">S</span><span>SULLIVAN<span class="brand-sub">POST MANAGER</span></span></a>
+      <nav id="navigation" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview">▦ <span>Overview</span></button>
+        <button class="nav-item" data-view="posts">▤ <span>Posts</span></button>
+        <button class="nav-item" data-view="calendar">▦ <span>Calendar</span></button>
+        <button class="nav-item" data-view="channels">◉ <span>Channels</span></button>
+        <button class="nav-item" data-view="analytics">⌁ <span>Analytics</span></button>
+        <button class="nav-item" data-view="subscription">◇ <span>Subscription</span></button>
+        <button class="nav-item" data-view="settings">⚙ <span>Settings</span></button>
+      </nav>
+      <div class="sidebar-foot">SULLIVAN <span>VERSION 1 · PREVIEW</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow">WORKSPACE / TELEGRAM</p><h1 id="page-title">Overview</h1></div>
+        <div class="profile"><span class="status-dot"></span><span id="user-label">Connecting…</span></div>
+      </header>
+      <section id="content" aria-live="polite">
+        <div class="welcome"><div><p class="eyebrow">YOUR CONTENT WORKSPACE</p><h2>Publish with <span>precision.</span></h2><p>Manage your channels, prepare posts and keep your publishing schedule in control.</p></div><div class="orb">S</div></div>
+        <div class="metric-grid">
+          <article class="metric"><span>PLAN</span><strong id="plan-value">—</strong><small>Your current subscription</small></article>
+          <article class="metric"><span>AVAILABLE TOKENS</span><strong id="token-value">—</strong><small>AI usage balance</small></article>
+          <article class="metric"><span>CONNECTED CHANNELS</span><strong id="channel-value">—</strong><small>Channels you manage</small></article>
+          <article class="metric"><span>SCHEDULED POSTS</span><strong id="scheduled-value">—</strong><small>Waiting to be published</small></article>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Workspace</h2></div></div>
+        <div class="quick-grid">
+          <button class="quick-card" data-view="posts"><span>↗</span><strong>Manage posts</strong><small>Review your scheduled content</small></button>
+          <button class="quick-card" data-view="channels"><span>◉</span><strong>Your channels</strong><small>Check connected destinations</small></button>
+          <button class="quick-card" data-view="subscription"><span>◇</span><strong>Subscription</strong><small>View your current plan</small></button>
+        </div>
+        <p class="notice" id="notice">Verifying your Telegram session…</p>
+      </section>
+    </main>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>

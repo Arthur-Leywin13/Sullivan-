@@ -11,7 +11,7 @@ const { getOrCreateUser } = require('../lib/user');
 const { getSession, createSession, updateSession, clearSession } = require('../lib/post-assistant');
 const { costs } = require('../config/pricing');
 const { spendTokens } = require('../lib/tokens');
-const { ScheduledPost } = require('../src/models');
+const { ScheduledPost, ConnectedChannel } = require('../src/models');
 const { isOwnerId } = require('../lib/owner');
 
 
@@ -448,9 +448,10 @@ async function handleCallback(ctx) {
     }
 
     if (data === 'post_send' && session) {
-        await sendPost(ctx, session);
-        await ctx.answerCallbackQuery({ text: 'Post sent.' });
-        clearSession(telegramUser.id);
+        const sent = await sendPost(ctx, session);
+        await ctx.answerCallbackQuery({ text: sent ? 'Post sent.' : 'Post was not sent.' });
+        if (sent) clearSession(telegramUser.id);
+        return;
     }
 
     if (data === 'post_cancel') {
@@ -625,6 +626,18 @@ async function previewPost(ctx, session) {
 
 
 async function sendPost(ctx, session) {
+    const ownedChannel = await ConnectedChannel.findOne({
+        where: {
+            telegramChatId: String(session.channelId),
+            ownerTelegramId: String(session.userId),
+            canPost: true
+        }
+    });
+    if (!ownedChannel) {
+        await ctx.reply({ text: 'You no longer have posting access to this channel.' });
+        return false;
+    }
+
     const mediaCost = ['collage', 'slideshow'].includes(session.mediaType)
         ? costs[session.mediaType]
         : 0;

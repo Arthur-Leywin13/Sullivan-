@@ -24,5 +24,7 @@ jobs:
         run: npm ci
       - name: Validate JavaScript syntax
         run: npm run check
+      - name: Run unit tests
+        run: npm test
       - name: Build Docker image
         run: docker build -t sullivan-post:ci .
