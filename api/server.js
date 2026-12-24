@@ -36,7 +36,15 @@ function authenticate(req) {
         error.statusCode = 401;
         throw error;
     }
-    const auth = verifyTelegramInitData(authorization.slice(4), TELEGRAM_TOKEN);
+    let auth;
+    try {
+        auth = verifyTelegramInitData(authorization.slice(4), TELEGRAM_TOKEN);
+    } catch (cause) {
+        const error = new Error('Telegram Mini App authorization is invalid or expired');
+        error.statusCode = 401;
+        error.cause = cause;
+        throw error;
+    }
     if (!auth.user?.id) {
         const error = new Error('Telegram user is missing from initData');
         error.statusCode = 401;

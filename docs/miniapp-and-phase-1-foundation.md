@@ -44,17 +44,19 @@ The Mini App is opened from the Telegram bot. The backend must validate the raw 
 
 ## Current repository baseline (inspected)
 
-- Default branch: main
-- Runtime: Node.js, CommonJS
-- Existing bot entry: main.js
-- Existing bot workflows: commands/start.js, commands/post.js, commands/admin.js
-- Existing domain modules: channels, connected channels, users, referrals, plans, tokens, scheduled posts
-- ORM: Sequelize
-- Current database dialect: SQLite, configured in src/database.js using DATABASE_PATH
-- Existing models: User, Channel, Referral, ConnectedChannel, ScheduledPost
-- Existing CI: npm ci, npm run check, Docker build
-- Existing deployment config: Dockerfile + railway.json
-- No Mini App frontend, HTTP API, Telegram Web App authentication middleware, AI service, or PostgreSQL dialect is currently present in the inspected tree.
+The feature branch now contains an initial, working Mini App/API foundation. This section describes the checked-in implementation, not the original proposal.
+
+- Runtime: Node.js, CommonJS; existing Telegram bot entry remains `main.js`.
+- Bot workflows and domain modules remain in `commands/` and `lib/`.
+- ORM: Sequelize 6.37.x. SQLite is the local/default dialect; PostgreSQL can be selected with `DB_DIALECT=postgres` and `DATABASE_URL` when the `pg` driver is installed.
+- Models include User, Channel, Referral, ConnectedChannel and ScheduledPost.
+- API: lightweight Node.js `http` server in `api/server.js`; it currently exposes `/health`, `/api/me`, `/api/overview`, `/api/channels` and `/api/posts`.
+- Authentication: API requests use the raw Telegram Web App `initData` in an `Authorization: tma ...` header. The server verifies Telegram's HMAC signature and `auth_date`; user-owned channel and post reads are scoped to the authenticated Telegram ID.
+- Mini App: static HTML/CSS/JavaScript under `miniapp/`, not the proposed React/Vite implementation. Overview, Posts and Channels call the API. Calendar, Analytics, Subscription and Settings are placeholders.
+- Database startup currently runs Sequelize model sync followed by tracked migrations. Production schema changes still require a rehearsed migration/backup plan.
+- Existing CI checks syntax and builds the Docker image; automated tests cover initData verification and API authentication errors. Full API/database integration and cross-user isolation tests remain outstanding.
+- The API currently reuses Telegram `initData` directly as its request credential. It does not yet exchange it for a short-lived server-side session or implement single-use replay protection. Do not describe replay protection as implemented.
+- Deployment configuration exists, but this audit does not change production services or environment variables.
 
 ## Phase 1 — audit and foundations
 
