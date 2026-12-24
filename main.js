@@ -143,20 +143,30 @@ bot.catch((error) => {
     console.error('Bot error:', error);
 });
 
-
 async function launch() {
-    await initializeDatabase();
+    // Bind the HTTP listener before SQLite initialization. Railway's healthcheck
+    // can then reach /health even when a fresh persistent volume needs migrations.
     const apiServer = createApiServer();
+    const port = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
     await new Promise((resolve, reject) => {
         apiServer.once('error', reject);
-        apiServer.listen(Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001), '0.0.0.0', resolve);
+        apiServer.listen(port, '0.0.0.0', resolve);
     });
-    console.log(`Sullivan Mini App is listening on port ${process.env.PORT || process.env.MINIAPP_API_PORT || 3001}`);
+    console.log(`Sullivan Mini App is listening on port ${port}`);
+
+    try {
+        await initializeDatabase();
+        console.log('Sullivan database initialization completed');
+    } catch (error) {
+        console.error('Sullivan database initialization failed:', error);
+        apiServer.close();
+        throw error;
+    }
+
     startScheduledPostRunner(bot.api);
     startPlanNotificationRunner(bot.api);
     await run(bot);
 }
-
 
 launch().catch((error) => {
     console.error('Bot startup failed:', error);
