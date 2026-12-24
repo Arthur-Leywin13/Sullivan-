@@ -117,10 +117,10 @@ async function handleRequest(req, res) {
         return res.end();
     }
 
+    const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
         return sendJson(res, 200, { ok: true, service: 'sullivan-miniapp-api' });
     }
-    const url = new URL(req.url, 'http://localhost');
     const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
     if (req.method !== 'GET' && !isAiGeneration) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
@@ -155,7 +155,7 @@ async function handleRequest(req, res) {
                     model: result.model,
                     usage: result.usage,
                     tokenCost,
-                    balance: debit.owner ? null : debit.balance - tokenCost
+                    balance: debit.owner ? null : debit.balance
                 });
             } catch (error) {
                 if (!debit.owner) await addTokens(ownerId, tokenCost);
