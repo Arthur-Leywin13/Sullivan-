@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
+const { Bot } = require('node-telegram-bot-api');
 const { verifyTelegramInitData } = require('../lib/telegram-init-data');
 const { TELEGRAM_TOKEN } = require('../config/env');
 const { User, ConnectedChannel, ScheduledPost } = require('../src/models');
@@ -10,6 +11,7 @@ const { generateText } = require('../lib/ai/groq');
 const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 
 const PORT = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
+const telegramApi = TELEGRAM_TOKEN ? new Bot(TELEGRAM_TOKEN).api : null;
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
 const MINIAPP_DIR = path.join(__dirname, '..', 'miniapp');
@@ -208,6 +210,16 @@ async function handleRequest(req, res) {
                 if (debit?.ok && !debit.owner) await addTokens(ownerId, tokenCost);
                 throw error;
             }
+        }
+
+        if (url.pathname === '/api/bot-info') {
+            if (!telegramApi) return sendJson(res, 503, { error: 'bot_unavailable' });
+            const botInfo = await telegramApi.getMe();
+            return sendJson(res, 200, {
+                username: botInfo.username,
+                displayName: [botInfo.first_name, botInfo.last_name].filter(Boolean).join(' '),
+                addChannelUrl: `https://t.me/${botInfo.username}?startchannel=true`
+            });
         }
 
         if (url.pathname === '/api/me') {
