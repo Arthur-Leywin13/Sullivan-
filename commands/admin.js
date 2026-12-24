@@ -1,6 +1,7 @@
 const { User, Channel, ConnectedChannel } = require('../src/models');
 const { OWNER_ID, OWNER_URL, NAME_BOT } = require('../config/env');
 const { isOwnerId } = require('../lib/owner');
+const { listRefundablePayments, refundStarsPayment } = require('../lib/stars-payments');
 const {
     RichMessageBuilder,
     richMessageButton
@@ -216,6 +217,67 @@ async function owner(ctx) {
     });
 }
 
+
+async function refunds(ctx) {
+    if (!isOwner(ctx)) {
+        await ctx.reply({ text: 'Owner only.' });
+        return;
+    }
+
+    const payments = await listRefundablePayments(10);
+    if (!payments.length) {
+        await ctx.reply({ text: 'No refundable Telegram Stars payments found.' });
+        return;
+    }
+
+    const lines = payments.map((payment) => [
+        `ID: ${payment.id}`,
+        `User: ${payment.ownerTelegramId}`,
+        `Pack: ${payment.packId} · ${payment.stars} ⭐ · ${payment.tokens} tokens`,
+        `Paid: ${payment.paidAt ? new Date(payment.paidAt).toISOString() : 'unknown'}`
+    ].join('\\n'));
+    await ctx.reply({ text: ['Recent refundable Stars payments:', '', ...lines].join('\\n\\n') });
+}
+
+async function refund(ctx) {
+    if (!isOwner(ctx)) {
+        await ctx.reply({ text: 'Owner only.' });
+        return;
+    }
+
+    const [paymentId] = commandArgs(ctx);
+    if (!paymentId) {
+        await ctx.reply({ text: 'Usage: /refund <payment_id>\\nUse /refunds to list refundable payments.' });
+        return;
+    }
+
+    try {
+        const result = await refundStarsPayment(paymentId);
+        await ctx.reply({
+            text: [
+                'Telegram Stars refund completed.',
+                `Payment: ${result.paymentId}`,
+                `User: ${result.ownerTelegramId}`,
+                `Refunded: ${result.stars} ⭐`,
+                `Revoked: ${result.tokens} tokens`
+            ].join('\\n')
+        });
+        await ctx.api.sendMessage({
+            chat_id: Number(result.ownerTelegramId),
+            text: `Your Sullivan purchase of ${result.tokens} tokens (${result.stars} ⭐) has been refunded. The purchased tokens have been removed from your balance.`
+        }).catch((error) => console.error('Could not notify refunded user:', error));
+    } catch (error) {
+        const messages = {
+            PAYMENT_NOT_FOUND: 'Payment not found. Use /refunds to copy a valid payment ID.',
+            PAYMENT_NOT_REFUNDABLE: 'This payment is not refundable or has already been refunded.',
+            REFUND_ALREADY_PROCESSED: 'This payment is already being processed or has already been refunded.',
+            INSUFFICIENT_UNSPENT_TOKENS: 'Refund blocked: the user has already spent some of the purchased tokens.',
+            TELEGRAM_API_ERROR: 'Telegram rejected the refund. No tokens were removed.'
+        };
+        await ctx.reply({ text: messages[error.code] || 'Refund failed. No refund confirmation was received; check the payment status before retrying.' });
+        if (!messages[error.code]) console.error('Telegram Stars refund failed:', error);
+    }
+}
 
 async function addJetons(ctx) {
     if (!isOwner(ctx)) {
