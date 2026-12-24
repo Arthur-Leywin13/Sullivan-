@@ -54,7 +54,7 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 - Authentication: API requests use the raw Telegram Web App `initData` in an `Authorization: tma ...` header. The server verifies Telegram's HMAC signature and `auth_date`; user-owned channel and post reads are scoped to the authenticated Telegram ID.
 - Mini App: static HTML/CSS/JavaScript under `miniapp/`, not the proposed React/Vite implementation. Overview, Posts and Channels call the API. Calendar, Analytics, Subscription and Settings are placeholders.
 - Database startup currently runs Sequelize model sync followed by tracked migrations. Production schema changes still require a rehearsed migration/backup plan.
-- Existing CI checks syntax and builds the Docker image; automated tests cover initData verification and API authentication errors. Full API/database integration and cross-user isolation tests remain outstanding.
+- Existing CI checks syntax and builds the Docker image; automated unit tests currently cover Telegram initData verification only. API/database integration tests and cross-user isolation tests remain outstanding.
 - The API currently reuses Telegram `initData` directly as its request credential. It does not yet exchange it for a short-lived server-side session or implement single-use replay protection. Do not describe replay protection as implemented.
 - Deployment configuration exists, but this audit does not change production services or environment variables.
 
