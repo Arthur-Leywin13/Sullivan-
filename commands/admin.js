@@ -313,5 +313,7 @@ module.exports = {
     addPlan,
     removePlan,
     owner,
-    addJetons
+    addJetons,
+    refunds,
+    refund
 };
