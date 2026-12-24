@@ -276,11 +276,17 @@ async function handleRequest(req, res) {
         }
 
         if (isPostCreation) {
-            const body = await readJsonBody(req, 12000);
+            const body = await readJsonBody(req, 100000);
             const text = typeof body.text === 'string' ? body.text.trim() : '';
             const channelTelegramId = typeof body.channelTelegramId === 'string' ? body.channelTelegramId : String(body.channelTelegramId || '');
-            const scheduledAt = new Date(body.scheduledAt);
-            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 60_000) {
+            const immediate = body.mode === 'now';
+            const scheduledAt = immediate ? new Date() : new Date(body.scheduledAt);
+            const variants = Array.isArray(body.variants) ? body.variants : [];
+            const intervalMinutes = Number(body.intervalMinutes || 0);
+            if (!text || text.length > 4000 || !channelTelegramId ||
+                !Number.isFinite(scheduledAt.getTime()) || (!immediate && scheduledAt.getTime() < Date.now() + 60_000) ||
+                variants.length > 5 || variants.some(v => typeof v !== 'string' || !v.trim() || v.trim().length > 4000) ||
+                (variants.length && (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 43200))) {
                 return sendJson(res, 400, { error: 'invalid_post' });
             }
             const channel = await ConnectedChannel.findOne({
@@ -288,17 +294,51 @@ async function handleRequest(req, res) {
             });
             if (!channel) return sendJson(res, 403, { error: 'channel_not_available' });
             if (body.mediaFileId != null && (typeof body.mediaFileId !== 'string' || body.mediaFileId.length > 512)) return sendJson(res, 400, { error: 'invalid_media' });
-            const messageBuilder = new RichMessageBuilder();
-            if (body.mediaFileId) messageBuilder.photo({ type: 'photo', media: body.mediaFileId });
-            const richMessage = messageBuilder.paragraph(text).build();
-            const post = await ScheduledPost.create({
-                ownerTelegramId: ownerId,
-                channelTelegramId,
-                richMessage: JSON.stringify(richMessage),
-                scheduledAt,
-                status: 'scheduled'
+            const buttons = body.buttons == null ? [] : body.buttons;
+            if (!Array.isArray(buttons) || buttons.length > 5) return sendJson(res, 400, { error: 'invalid_buttons' });
+            const keyboard = [];
+            for (const button of buttons) {
+                if (!button || typeof button.text !== 'string' || !button.text.trim() || button.text.trim().length > 64 ||
+                    typeof button.url !== 'string' || button.url.length > 2048) return sendJson(res, 400, { error: 'invalid_buttons' });
+                let url;
+                try { url = new URL(button.url); } catch { return sendJson(res, 400, { error: 'invalid_buttons' }); }
+                if (!['https:', 'http:'].includes(url.protocol)) return sendJson(res, 400, { error: 'invalid_buttons' });
+                keyboard.push([{ text: button.text.trim(), url: url.href }]);
+            }
+            if (immediate && !telegramApi) return sendJson(res, 503, { error: 'bot_unavailable' });
+            const replyMarkup = keyboard.length ? { inline_keyboard: keyboard } : null;
+            const texts = [text, ...variants.map(v => v.trim())];
+            const messages = texts.map(value => {
+                const builder = new RichMessageBuilder();
+                if (body.mediaFileId) builder.photo({ type: 'photo', media: body.mediaFileId });
+                return builder.paragraph(value).build();
             });
-            return sendJson(res, 201, { post: { id: post.id, channelTelegramId, scheduledAt: post.scheduledAt, status: post.status } });
+            const posts = await ScheduledPost.sequelize.transaction(async transaction => {
+                const created = [];
+                for (let i = 0; i < messages.length; i++) {
+                    created.push(await ScheduledPost.create({
+                        ownerTelegramId: ownerId, channelTelegramId,
+                        richMessage: JSON.stringify(messages[i]),
+                        replyMarkup: replyMarkup ? JSON.stringify(replyMarkup) : null,
+                        scheduledAt: new Date(scheduledAt.getTime() + i * intervalMinutes * 60000),
+                        status: immediate && i === 0 ? 'processing' : 'scheduled'
+                    }, { transaction }));
+                }
+                return created;
+            });
+            if (immediate) {
+                try {
+                    const params = { chat_id: Number(channelTelegramId), rich_message: messages[0] };
+                    if (replyMarkup) params.reply_markup = replyMarkup;
+                    await telegramApi.sendRichMessage(params);
+                    await posts[0].update({ status: 'sent' });
+                } catch (error) {
+                    await posts[0].update({ status: 'failed' });
+                    console.error('Immediate post send failed; check Telegram before retrying:', error);
+                    return sendJson(res, 502, { error: 'post_send_failed', postId: posts[0].id, scheduledCount: posts.length - 1 });
+                }
+            }
+            return sendJson(res, 201, { posts: posts.map(p => ({ id: p.id, scheduledAt: p.scheduledAt, status: p.status })) });
         }
 
         if (isAiGeneration) {
