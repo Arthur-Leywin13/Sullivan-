@@ -562,6 +562,32 @@ async function referral(ctx, bot) {
 }
 
 
+async function addChannelCommand(ctx) {
+    const telegramUser = ctx.from || ctx.message?.from;
+    if (!telegramUser?.id) return;
+
+    const botInfo = await ctx.api.getMe();
+    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel=true`;
+    const message = new RichMessageBuilder()
+        .heading('˹ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ˼', 2)
+        .divider()
+        .paragraph('Select a Telegram channel, add Sullivan as an administrator, and grant permission to publish messages. The channel will appear in your dashboard after Telegram confirms the connection.')
+        .buttons([
+            richMessageButton('˹ ᴄᴏɴɴᴇᴄᴛ ᴄʜᴀɴɴᴇʟ ˼', {
+                url: addChannelUrl,
+                style: 'success'
+            })
+        ], 'center')
+        .build();
+
+    await ctx.api.sendRichMessage({
+        chat_id: ctx.chat?.id || ctx.chat_id || ctx.message?.chat?.id,
+        rich_message: message,
+        reply_markup: mainKeyboard
+    });
+}
+
+
 module.exports = {
     start,
     myProfile,
@@ -575,6 +601,7 @@ module.exports = {
     backToMain,
     topUp,
     myDashboard,
+    addChannelCommand,
     referral,
     mainKeyboard,
     pricingKeyboard
