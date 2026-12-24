@@ -448,9 +448,10 @@ async function handleCallback(ctx) {
     }
 
     if (data === 'post_send' && session) {
-        await sendPost(ctx, session);
-        await ctx.answerCallbackQuery({ text: 'Post sent.' });
-        clearSession(telegramUser.id);
+        const sent = await sendPost(ctx, session);
+        await ctx.answerCallbackQuery({ text: sent ? 'Post sent.' : 'Post was not sent.' });
+        if (sent) clearSession(telegramUser.id);
+        return;
     }
 
     if (data === 'post_cancel') {
@@ -634,7 +635,7 @@ async function sendPost(ctx, session) {
     });
     if (!ownedChannel) {
         await ctx.reply({ text: 'You no longer have posting access to this channel.' });
-        return;
+        return false;
     }
 
     const mediaCost = ['collage', 'slideshow'].includes(session.mediaType)
