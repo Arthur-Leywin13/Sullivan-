@@ -123,3 +123,13 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 - `AI_GENERATION_TOKEN_COST` must be set to a positive integer before generation is enabled. It is intentionally blank in the example environment because the product owner has not approved a token price. Failed provider requests refund the debit.
 - Rate-limit state is process-local and resets on restart; production multi-instance deployments need shared rate limiting. The current Telegram initData authentication also remains the existing foundation and has not yet been exchanged for short-lived API sessions.
 - The Mini App includes an AI Studio screen. Generation remains unavailable until the server has a Groq key and an explicitly chosen token cost.
+
+
+## Sullivan AI quota policy (Groq free-tier protection)
+
+- AI generation costs 10 Sullivan tokens per successful generation; configure `AI_GENERATION_TOKEN_COST=10` on the server.
+- Per-user daily generation limits: FREE 2, PRO 5, BUSINESS 10.
+- Shared Sullivan cap: 80 generation reservations per UTC day, leaving headroom below Groq's published free daily token allowance.
+- API rate limit remains 5 requests per minute per user; output is capped at 500 completion tokens and prompts at 3,000 characters.
+- Failed provider calls and failed token debits release the quota reservation; failed provider calls also refund the Sullivan token debit.
+- These daily counters are currently in-memory and reset on server restart. Before running multiple API instances or treating quotas as abuse-proof, move them to shared persistent storage with atomic reservations.
