@@ -206,6 +206,7 @@ async function handleRequest(req, res) {
 
         if (isSettingsUpdate) {
             const body = await readJsonBody(req, 5000);
+            if (!body || typeof body !== 'object' || Array.isArray(body)) return sendJson(res, 400, { error: 'invalid_settings' });
             const updates = {};
             if (Object.prototype.hasOwnProperty.call(body, 'language')) {
                 if (!['en', 'fr', 'es', 'hi'].includes(body.language)) return sendJson(res, 400, { error: 'invalid_settings' });
