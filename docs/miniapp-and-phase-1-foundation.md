@@ -6,7 +6,7 @@
 - AI: integrated and billed through Sullivan tokens/quotas.
 - Visual direction: Modern Tech; dark-first interface, high contrast, electric-blue accent, compact mobile-first navigation.
 - AI generation: one result per request. Users can edit or regenerate; no automatic publication.
-- AI provider: not selected yet. The implementation must use a provider adapter so the vendor can be changed without rewriting product logic.
+- AI provider: Groq is the initial provider, accessed through a server-side adapter. The provider can be replaced without exposing credentials to the Mini App.
 
 ## Product structure
 
@@ -93,7 +93,7 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 
 ## Explicitly deferred
 
-- No AI vendor selection or API key.
+- No production Groq API key or generation token price is committed to the repository.
 - No production database migration until a Railway PostgreSQL instance, backup, migration rehearsal and rollback plan are available.
 - No public browser login; Telegram-only authentication for V1.
 - No multi-provider AI UI; one provider adapter at a time.
@@ -111,3 +111,25 @@ The feature branch now contains an initial, working Mini App/API foundation. Thi
 - User A cannot read or mutate User B's channels, posts, settings or token ledger.
 - Token debit/refund operations are atomic and idempotent.
 - Scheduled jobs cannot be claimed by two workers at once.
+
+
+## Groq AI Studio integration
+
+- Provider endpoint: `https://api.groq.com/openai/v1/chat/completions`.
+- Default model: `openai/gpt-oss-120b`; override with `GROQ_MODEL` after checking the model is enabled for the account.
+- Server-only secret: `GROQ_API_KEY`. Never add it to frontend code, HTML, browser storage or public repository files.
+- Generation endpoint: authenticated `POST /api/ai/generate`; accepts a prompt up to 3,000 characters and returns one editable draft.
+- The endpoint uses the existing Telegram initData authentication, five requests per minute per user and five requests per minute globally, both in-memory, and the existing atomic token debit helper.
+- `AI_GENERATION_TOKEN_COST=10` charges 10 Sullivan tokens per successful generation. Failed provider requests refund the debit.
+- Rate-limit state is process-local and resets on restart; production multi-instance deployments need shared rate limiting. The current Telegram initData authentication also remains the existing foundation and has not yet been exchanged for short-lived API sessions.
+- The Mini App includes an AI Studio screen. Generation remains unavailable until the server has a valid Groq key.
+
+
+## Sullivan AI quota policy (Groq free-tier protection)
+
+- AI generation costs 10 Sullivan tokens per successful generation; configure `AI_GENERATION_TOKEN_COST=10` on the server.
+- Per-user daily generation limits: FREE 2, PRO 5, BUSINESS 10.
+- Shared Sullivan cap: 80 generation reservations per UTC day, leaving headroom below Groq's published free daily token allowance.
+- API rate limit is 5 requests per minute per user and 5 requests per minute globally; output is capped at 500 completion tokens and prompts at 3,000 characters.
+- Failed provider calls and failed token debits release the quota reservation; failed provider calls also refund the Sullivan token debit.
+- These daily counters are currently in-memory and reset on server restart. Before running multiple API instances or treating quotas as abuse-proof, move them to shared persistent storage with atomic reservations.

@@ -3,10 +3,61 @@ const { URL } = require('node:url');
 const { verifyTelegramInitData } = require('../lib/telegram-init-data');
 const { TELEGRAM_TOKEN } = require('../config/env');
 const { User, ConnectedChannel, ScheduledPost } = require('../src/models');
+const { spendTokens, addTokens } = require('../lib/tokens');
+const { generateText } = require('../lib/ai/groq');
+const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 
 const PORT = Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001);
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
+const AI_REQUESTS_PER_MINUTE = 5;
+const AI_GLOBAL_REQUESTS_PER_MINUTE = 5;
+const aiRequests = new Map();
+const globalAiRequests = [];
+
+async function readJsonBody(req, maxBytes = 8000) {
+    let body = '';
+    for await (const chunk of req) {
+        body += chunk;
+        if (Buffer.byteLength(body) > maxBytes) {
+            const error = new Error('Request body too large');
+            error.statusCode = 413;
+            throw error;
+        }
+    }
+    try {
+        return JSON.parse(body || '{}');
+    } catch {
+        const error = new Error('Invalid JSON body');
+        error.statusCode = 400;
+        throw error;
+    }
+}
+
+function checkAiRateLimit(userId) {
+    const now = Date.now();
+    while (globalAiRequests.length && now - globalAiRequests[0] >= 60000) globalAiRequests.shift();
+    if (globalAiRequests.length >= AI_GLOBAL_REQUESTS_PER_MINUTE) {
+        const error = new Error('Sullivan AI is busy. Please retry in a minute.');
+        error.statusCode = 429;
+        error.code = 'AI_GLOBAL_RATE_LIMIT';
+        throw error;
+    }
+    for (const [id, timestamps] of aiRequests) {
+        const recent = timestamps.filter((time) => now - time < 60000);
+        if (recent.length) aiRequests.set(id, recent);
+        else aiRequests.delete(id);
+    }
+    const recent = aiRequests.get(String(userId)) || [];
+    if (recent.length >= AI_REQUESTS_PER_MINUTE) {
+        const error = new Error('Too many AI requests. Try again in a minute.');
+        error.statusCode = 429;
+        throw error;
+    }
+    recent.push(now);
+    aiRequests.set(String(userId), recent);
+    globalAiRequests.push(now);
+}
 
 function sendJson(res, status, payload) {
     const body = JSON.stringify(payload);
@@ -26,7 +77,7 @@ function applyCors(req, res) {
         res.setHeader('vary', 'Origin');
     }
     res.setHeader('access-control-allow-headers', 'authorization, content-type');
-    res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
+    res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
 }
 
 function authenticate(req) {
@@ -81,7 +132,9 @@ async function handleRequest(req, res) {
     if (req.method === 'GET' && url.pathname === '/health') {
         return sendJson(res, 200, { ok: true, service: 'sullivan-miniapp-api' });
     }
-    if (req.method !== 'GET') {
+    const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
+    const isAiQuota = req.method === 'GET' && url.pathname === '/api/ai/quota';
+    if (req.method !== 'GET' && !isAiGeneration) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
     }
 
@@ -89,6 +142,47 @@ async function handleRequest(req, res) {
         const telegramUser = authenticate(req);
         const user = await getOrCreateTelegramUser(telegramUser);
         const ownerId = String(user.telegramId);
+
+        if (isAiQuota) {
+            return sendJson(res, 200, getQuotaSnapshot(ownerId, user.statusPlan));
+        }
+
+        if (isAiGeneration) {
+            checkAiRateLimit(ownerId);
+            const tokenCost = Number(process.env.AI_GENERATION_TOKEN_COST);
+            if (!Number.isSafeInteger(tokenCost) || tokenCost <= 0) {
+                return sendJson(res, 503, { error: 'ai_billing_not_configured' });
+            }
+            const body = await readJsonBody(req);
+            if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 3000) {
+                return sendJson(res, 400, { error: 'invalid_prompt' });
+            }
+            const reservation = reserveGeneration(ownerId, user.statusPlan);
+            let debit;
+            try {
+                debit = await spendTokens(ownerId, tokenCost);
+                if (!debit.ok) {
+                    reservation.release();
+                    return sendJson(res, 402, { error: debit.reason, balance: debit.balance ?? 0 });
+                }
+                const result = await generateText({
+                    prompt: body.prompt,
+                    maxTokens: 500
+                });
+                return sendJson(res, 200, {
+                    result: result.text,
+                    model: result.model,
+                    usage: result.usage,
+                    tokenCost,
+                    balance: debit.owner ? null : debit.balance,
+                    quota: getQuotaSnapshot(ownerId, user.statusPlan)
+                });
+            } catch (error) {
+                reservation.release();
+                if (debit?.ok && !debit.owner) await addTokens(ownerId, tokenCost);
+                throw error;
+            }
+        }
 
         if (url.pathname === '/api/me') {
             return sendJson(res, 200, {
@@ -139,10 +233,10 @@ async function handleRequest(req, res) {
 
         return sendJson(res, 404, { error: 'not_found' });
     } catch (error) {
-        const status = error.statusCode || 500;
+        const status = error.statusCode || (error.code === 'AI_NOT_CONFIGURED' ? 503 : 500);
         if (status === 500) console.error('Mini App API request failed:', error);
         return sendJson(res, status, {
-            error: status === 401 ? 'unauthorized' : status === 500 ? 'internal_error' : 'request_failed'
+            error: error.code === 'AI_NOT_CONFIGURED' ? 'ai_not_configured' : error.code === 'AI_USER_DAILY_LIMIT' ? 'ai_user_daily_limit' : error.code === 'AI_GLOBAL_DAILY_LIMIT' ? 'ai_global_daily_limit' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status === 500 ? 'internal_error' : 'request_failed'
         });
     }
 }
