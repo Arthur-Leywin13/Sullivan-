@@ -89,11 +89,35 @@
       }
       return;
     }
+    if (view === 'analytics') {
+      content.innerHTML = '<div class="empty">Loading analytics…</div>';
+      const data = await api('/api/analytics?days=30');
+      const metrics = [
+        ['TOTAL POSTS', data.totals.total],
+        ['PUBLISHED', data.totals.sent],
+        ['SCHEDULED', data.totals.scheduled],
+        ['FAILED', data.totals.failed]
+      ];
+      const cards = metrics.map(([label, value]) => `<article class="metric"><span>${label}</span><strong>${value}</strong><small>All time</small></article>`).join('');
+      const maxSent = Math.max(1, ...data.activity.map((point) => point.sent));
+      const bars = data.activity.map((point) => `<div class="activity-bar"><span title="${escapeHtml(point.date)}: ${point.sent} published" style="height:${Math.max(3, Math.round(point.sent / maxSent * 100))}%"></span><small>${escapeHtml(point.date.slice(5))}</small></div>`).join('');
+      const channelRows = data.channels.length ? data.channels.map((channel) => `<article class="data-row"><div><strong>${escapeHtml(channel.name)}</strong><div class="notice">${channel.total} posts · ${channel.sent} published · ${channel.scheduled} scheduled · ${channel.failed} failed</div></div><span class="channel-state">${channel.total ? Math.round(channel.sent / channel.total * 100) : 0}% sent</span></article>`).join('') : '<div class="empty">No channel activity yet.</div>';
+      content.innerHTML = `<div class="metric-grid analytics-grid">${cards}</div><section class="metric"><div class="section-heading"><div><p class="eyebrow">PUBLISHING ACTIVITY</p><h2>Last 30 days</h2></div><span class="notice">Timezone: ${escapeHtml(data.timeZone)}</span></div><div class="activity-chart">${bars}</div><p class="notice">Daily successful publications. Telegram Bot API does not provide reliable channel post view counts here.</p></section><section class="metric analytics-channels"><div class="section-heading"><div><p class="eyebrow">CHANNEL BREAKDOWN</p><h2>Performance by channel</h2></div></div><div class="data-list">${channelRows}</div></section>`;
+      return;
+    }
+    if (view === 'settings') {
+      content.innerHTML = '<div class="empty">Loading settings…</div>';
+      const [result, channelResult] = await Promise.all([api('/api/settings'), api('/api/channels')]);
+      const settings = result.settings;
+      const channelOptions = ['<option value="">No default channel</option>'].concat(channelResult.channels.filter((channel) => channel.canPost).map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(settings.preferredChannelTelegramId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`)).join('');
+      content.innerHTML = `<form class="metric settings-form" id="settings-form"><p class="eyebrow">WORKSPACE PREFERENCES</p><h2>General settings</h2><label for="settings-language">Language</label><select id="settings-language"><option value="en" ${settings.language === 'en' ? 'selected' : ''}>English</option><option value="fr" ${settings.language === 'fr' ? 'selected' : ''}>Français</option><option value="es" ${settings.language === 'es' ? 'selected' : ''}>Español</option><option value="hi" ${settings.language === 'hi' ? 'selected' : ''}>हिन्दी</option></select><label for="settings-timezone">Timezone (IANA)</label><input id="settings-timezone" maxlength="80" value="${escapeHtml(settings.timeZone)}" placeholder="America/Port-au-Prince" required><p class="notice">Used for analytics dates and workspace time preferences.</p><label for="settings-default-channel">Default publishing channel</label><select id="settings-default-channel">${channelOptions}</select><div class="settings-toggle"><label><input id="settings-notifications" type="checkbox" ${settings.notificationsEnabled ? 'checked' : ''}> Enable Telegram notifications</label></div><div class="settings-toggle"><label><input id="settings-sent" type="checkbox" ${settings.notifyOnPostSent ? 'checked' : ''}> Notify me when a post is published</label></div><div class="settings-toggle"><label><input id="settings-failed" type="checkbox" ${settings.notifyOnPostFailed ? 'checked' : ''}> Notify me when a post fails</label></div><button class="action-button" type="submit">Save settings</button><p class="notice" id="settings-status">Your preferences are saved to your Sullivan account and shared with the bot.</p></form><section class="metric settings-note"><p class="eyebrow">ACCESS & SECURITY</p><h2>Channel permissions</h2><p class="notice">Sullivan can publish only to channels where it is an administrator and Telegram confirms posting permission. Removing the bot from a channel automatically disconnects it.</p></section>`;
+      return;
+    }
     const messages = {
       calendar: 'Calendar view will be connected after the scheduling workflow is implemented.',
       analytics: 'Analytics will only show metrics that Telegram makes available.',
       subscription: 'Your current plan and token balance are available on Overview. Billing management is not enabled yet.',
-      settings: 'Account, appearance, language, AI preferences and security settings are not enabled yet.'
+      settings: 'Settings are unavailable.'
     };
     content.innerHTML = '<div class="empty">' + escapeHtml(messages[view] || 'Coming soon.') + '</div>';
   }
@@ -106,6 +130,29 @@
     });
   });
   content.addEventListener('submit', async (event) => {
+    if (event.target.id === 'settings-form') {
+      event.preventDefault();
+      const status = document.getElementById('settings-status');
+      const button = event.target.querySelector('button[type="submit"]');
+      button.disabled = true;
+      status.textContent = 'Saving preferences…';
+      try {
+        await apiPost('/api/settings', {
+          language: document.getElementById('settings-language').value,
+          timeZone: document.getElementById('settings-timezone').value.trim(),
+          preferredChannelTelegramId: document.getElementById('settings-default-channel').value || null,
+          notificationsEnabled: document.getElementById('settings-notifications').checked,
+          notifyOnPostSent: document.getElementById('settings-sent').checked,
+          notifyOnPostFailed: document.getElementById('settings-failed').checked
+        });
+        status.textContent = 'Settings saved successfully.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
     if (event.target.id !== 'schedule-form') return;
     event.preventDefault();
     const status = document.getElementById('post-status');
