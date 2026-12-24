@@ -144,7 +144,7 @@ async function handleRequest(req, res) {
                 return sendJson(res, 503, { error: 'ai_billing_not_configured' });
             }
             const body = await readJsonBody(req);
-            if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 6000) {
+            if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 3000) {
                 return sendJson(res, 400, { error: 'invalid_prompt' });
             }
             const reservation = reserveGeneration(ownerId, user.statusPlan);
