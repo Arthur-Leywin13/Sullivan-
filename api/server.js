@@ -344,7 +344,7 @@ async function handleRequest(req, res) {
             return sendJson(res, 200, {
                 username: botInfo.username,
                 displayName: [botInfo.first_name, botInfo.last_name].filter(Boolean).join(' '),
-                addChannelUrl: `https://t.me/${botInfo.username}?startchannel=true`
+                addChannelUrl: `https://t.me/${botInfo.username}?startchannel&admin=post_messages`
             });
         }
 
