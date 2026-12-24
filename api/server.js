@@ -11,7 +11,9 @@ const PORT = Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001);
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
 const AI_REQUESTS_PER_MINUTE = 5;
+const AI_GLOBAL_REQUESTS_PER_MINUTE = 5;
 const aiRequests = new Map();
+const globalAiRequests = [];
 
 async function readJsonBody(req, maxBytes = 8000) {
     let body = '';
@@ -34,6 +36,13 @@ async function readJsonBody(req, maxBytes = 8000) {
 
 function checkAiRateLimit(userId) {
     const now = Date.now();
+    while (globalAiRequests.length && now - globalAiRequests[0] >= 60000) globalAiRequests.shift();
+    if (globalAiRequests.length >= AI_GLOBAL_REQUESTS_PER_MINUTE) {
+        const error = new Error('Sullivan AI is busy. Please retry in a minute.');
+        error.statusCode = 429;
+        error.code = 'AI_GLOBAL_RATE_LIMIT';
+        throw error;
+    }
     for (const [id, timestamps] of aiRequests) {
         const recent = timestamps.filter((time) => now - time < 60000);
         if (recent.length) aiRequests.set(id, recent);
@@ -47,6 +56,7 @@ function checkAiRateLimit(userId) {
     }
     recent.push(now);
     aiRequests.set(String(userId), recent);
+    globalAiRequests.push(now);
 }
 
 function sendJson(res, status, payload) {
