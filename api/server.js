@@ -172,7 +172,7 @@ async function handleRequest(req, res) {
                 'content-length': content.length,
                 'cache-control': 'no-cache',
                 'x-content-type-options': 'nosniff',
-                'content-security-policy': "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: https:"
+                'content-security-policy': "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob: https:"
             });
             return res.end(content);
         } catch (error) {
