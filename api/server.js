@@ -185,10 +185,11 @@ async function handleRequest(req, res) {
     }
     const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
     const isPostCreation = req.method === 'POST' && url.pathname === '/api/posts';
+    const isMediaUpload = req.method === 'POST' && url.pathname === '/api/media';
     const isSettingsUpdate = req.method === 'POST' && url.pathname === '/api/settings';
     const isTokenInvoice = req.method === 'POST' && url.pathname === '/api/payments/invoice';
     const isAiQuota = req.method === 'GET' && url.pathname === '/api/ai/quota';
-    if (req.method !== 'GET' && !isAiGeneration && !isPostCreation && !isSettingsUpdate && !isTokenInvoice) {
+    if (req.method !== 'GET' && !isAiGeneration && !isPostCreation && !isMediaUpload && !isSettingsUpdate && !isTokenInvoice) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
     }
 
@@ -257,6 +258,23 @@ async function handleRequest(req, res) {
             return sendJson(res, 200, analytics);
         }
 
+        if (isMediaUpload) {
+            if (!telegramApi) return sendJson(res, 503, { error: 'bot_unavailable' });
+            const body = await readJsonBody(req, 11_500_000);
+            if (typeof body.imageBase64 !== 'string' || body.imageBase64.length > 11_200_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(body.mimeType)) return sendJson(res, 400, { error: 'invalid_media' });
+            const image = Buffer.from(body.imageBase64, 'base64');
+            if (!image.length || image.length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'media_too_large' });
+            const isJpeg = image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
+            const isPng = image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+            const isWebp = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP';
+            if ((body.mimeType === 'image/jpeg' && !isJpeg) || (body.mimeType === 'image/png' && !isPng) || (body.mimeType === 'image/webp' && !isWebp)) return sendJson(res, 400, { error: 'invalid_media' });
+            const uploadedMessage = await telegramApi.sendPhoto(ownerId, image, { caption: 'Sullivan Mini App image upload' });
+            const photo = uploadedMessage.photo && uploadedMessage.photo[uploadedMessage.photo.length - 1];
+            if (!photo || !photo.file_id) return sendJson(res, 502, { error: 'media_upload_failed' });
+            await telegramApi.deleteMessage(ownerId, uploadedMessage.message_id).catch((error) => console.warn('Could not remove temporary Mini App image upload message:', error.message));
+            return sendJson(res, 201, { fileId: photo.file_id });
+        }
+
         if (isPostCreation) {
             const body = await readJsonBody(req, 12000);
             const text = typeof body.text === 'string' ? body.text.trim() : '';
@@ -269,7 +287,10 @@ async function handleRequest(req, res) {
                 where: { telegramChatId: channelTelegramId, ownerTelegramId: ownerId, canPost: true }
             });
             if (!channel) return sendJson(res, 403, { error: 'channel_not_available' });
-            const richMessage = new RichMessageBuilder().paragraph(text).build();
+            if (body.mediaFileId != null && (typeof body.mediaFileId !== 'string' || body.mediaFileId.length > 512)) return sendJson(res, 400, { error: 'invalid_media' });
+            const messageBuilder = new RichMessageBuilder();
+            if (body.mediaFileId) messageBuilder.photo({ type: 'photo', media: body.mediaFileId });
+            const richMessage = messageBuilder.paragraph(text).build();
             const post = await ScheduledPost.create({
                 ownerTelegramId: ownerId,
                 channelTelegramId,
@@ -323,7 +344,7 @@ async function handleRequest(req, res) {
             return sendJson(res, 200, {
                 username: botInfo.username,
                 displayName: [botInfo.first_name, botInfo.last_name].filter(Boolean).join(' '),
-                addChannelUrl: `https://t.me/${botInfo.username}?startchannel=true`
+                addChannelUrl: `https://t.me/${botInfo.username}?startchannel&admin=post_messages`
             });
         }
 

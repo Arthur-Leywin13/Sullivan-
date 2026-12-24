@@ -34,7 +34,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = { invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
+      const messages = { invalid_media: 'Choose a valid JPG, PNG or WebP image.', media_too_large: 'The image must be smaller than 8 MB.', media_upload_failed: 'Telegram could not process this image. Try another file.', invalid_settings: 'Check your settings and try again.', invalid_default_channel: 'Choose a channel connected to your account with posting permission.', invalid_analytics_range: 'Choose a supported analytics range.', ai_billing_not_configured: 'AI billing is not configured yet.', ai_not_configured: 'Groq API key is not configured on the server.', insufficient_tokens: 'You do not have enough Sullivan tokens.', rate_limited: 'Too many requests. Please wait a minute.', ai_user_daily_limit: 'You have reached your daily AI limit for your plan.', ai_global_daily_limit: 'Sullivan has reached today’s shared AI capacity. Try again tomorrow.', invalid_prompt: 'Enter a prompt of up to 3,000 characters.', invalid_post: 'Enter a message and choose a future date.', channel_not_available: 'This channel is not connected or Sullivan cannot post there.' };
       throw new Error(messages[data.error] || data.error || 'The request could not be completed. Please try again.');
     }
     return data;
@@ -111,7 +111,7 @@
         const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
         const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule publication</button><p class="notice" id="post-status">The post will be sent automatically by Sullivan at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule post</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
@@ -178,6 +178,24 @@
     });
   });
   content.addEventListener('change', (event) => {
+    if (event.target.id === 'post-image') {
+      const file = event.target.files && event.target.files[0];
+      const previewWrap = document.getElementById('post-image-preview-wrap');
+      const preview = document.getElementById('post-image-preview');
+      if (!file) { if (previewWrap) previewWrap.hidden = true; return; }
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
+        event.target.value = '';
+        if (previewWrap) previewWrap.hidden = true;
+        const status = document.getElementById('post-status');
+        if (status) status.textContent = 'Choose a JPG, PNG or WebP image smaller than 8 MB.';
+        return;
+      }
+      if (preview) preview.src = URL.createObjectURL(file);
+      if (previewWrap) previewWrap.hidden = false;
+      const status = document.getElementById('post-status');
+      if (status) status.textContent = 'Image selected. It will be uploaded when you schedule the post.';
+      return;
+    }
     if (event.target.id !== 'analytics-range') return;
     analyticsRange = Number(event.target.value);
     showView('analytics').catch((error) => {
@@ -216,12 +234,29 @@
     try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
     catch (error) { status.textContent = error.message; return; }
     button.disabled = true;
-    status.textContent = 'Saving scheduled post…';
+    status.textContent = 'Preparing your post…';
     try {
+      let mediaFileId = null;
+      const imageInput = document.getElementById('post-image');
+      const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
+      if (imageFile) {
+        if (!/^image\/(jpeg|png|webp)$/.test(imageFile.type) || imageFile.size > 8 * 1024 * 1024) throw new Error('Choose a JPG, PNG or WebP image smaller than 8 MB.');
+        status.textContent = 'Uploading image to Telegram…';
+        const imageData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = () => reject(new Error('Could not read the selected image.'));
+          reader.readAsDataURL(imageFile);
+        });
+        const uploaded = await apiPost('/api/media', { mimeType: imageFile.type, fileName: imageFile.name, imageBase64: imageData });
+        mediaFileId = uploaded.fileId;
+      }
+      status.textContent = 'Saving scheduled post…';
       await apiPost('/api/posts', {
         channelTelegramId: document.getElementById('post-channel').value,
         text: document.getElementById('post-text').value,
-        scheduledAt: scheduledAt.toISOString()
+        scheduledAt: scheduledAt.toISOString(),
+        mediaFileId
       });
       status.textContent = 'Post scheduled successfully.';
       await showView('posts');
@@ -237,10 +272,9 @@
       const url = telegramLinkButton.dataset.openTelegramUrl;
       try {
         if (telegram && typeof telegram.openTelegramLink === 'function') telegram.openTelegramLink(url);
-        else window.open(url, '_blank', 'noopener,noreferrer');
+        else window.location.href = url;
       } catch (error) {
-        const status = document.getElementById('payment-status');
-        if (status) status.textContent = 'Could not open Telegram. Please open this link from Telegram: ' + url;
+        window.location.href = url;
       }
       return;
     }

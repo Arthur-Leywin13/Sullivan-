@@ -504,7 +504,7 @@ async function myDashboard(ctx) {
 
     const channels = await getConnectedChannels(telegramUser.id);
     const botInfo = await ctx.api.getMe();
-    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel=true`;
+    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel&admin=post_messages`;
 
     if (channels.length === 0) {
         const richMessage = new RichMessageBuilder()
@@ -595,7 +595,7 @@ async function addChannelCommand(ctx) {
     if (!telegramUser?.id) return;
 
     const botInfo = await ctx.api.getMe();
-    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel=true`;
+    const addChannelUrl = `https://t.me/${botInfo.username}?startchannel&admin=post_messages`;
     const message = new RichMessageBuilder()
         .heading('˹ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ˼', 2)
         .divider()
