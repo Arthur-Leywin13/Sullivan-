@@ -13,6 +13,7 @@
   const notice = document.getElementById('notice');
   let initData = telegram && telegram.initData ? telegram.initData : '';
   let analyticsRange = 30;
+  let postMode = 'schedule';
 
   async function api(path) {
     if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
@@ -230,7 +231,8 @@
     event.preventDefault();
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
-    const mode = event.submitter && event.submitter.value === 'now' ? 'now' : 'schedule';
+    const mode = event.submitter ? (event.submitter.value === 'now' ? 'now' : 'schedule') : postMode;
+    postMode = 'schedule';
     let scheduledAt = new Date();
     try { if (mode === 'schedule') scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
     catch (error) { status.textContent = error.message; return; }
@@ -273,6 +275,8 @@
   });
 
   content.addEventListener('click', async (event) => {
+    const submitPost = event.target.closest('#schedule-form button[name="mode"]');
+    if (submitPost) postMode = submitPost.value;
     const telegramLinkButton = event.target.closest('[data-open-telegram-url]');
     if (telegramLinkButton) {
       const url = telegramLinkButton.dataset.openTelegramUrl;
