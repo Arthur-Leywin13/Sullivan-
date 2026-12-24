@@ -13,6 +13,7 @@
   const notice = document.getElementById('notice');
   let initData = telegram && telegram.initData ? telegram.initData : '';
   let analyticsRange = 30;
+  let postSubmitMode = 'schedule';
 
   async function api(path) {
     if (!initData) throw new Error('Open Sullivan from its Telegram bot to authenticate.');
@@ -230,7 +231,8 @@
     event.preventDefault();
     const status = document.getElementById('post-status');
     const button = event.target.querySelector('button[type="submit"]');
-    const mode = event.submitter && event.submitter.dataset.mode === 'now' ? 'now' : 'schedule';
+    const mode = postSubmitMode;
+    postSubmitMode = 'schedule';
     let scheduledAt;
     try { scheduledAt = mode === 'now' ? new Date() : zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
     catch (error) { status.textContent = error.message; return; }
@@ -273,6 +275,8 @@
 
   content.addEventListener('click', async (event) => {
     const target = event.target;
+    const submitMode = target.closest('[data-mode]');
+    if (submitMode) { postSubmitMode = submitMode.dataset.mode; return; }
     if (target.closest('#add-url-button')) {
       const list = document.getElementById('post-buttons');
       if (list.children.length >= 5) return;
@@ -308,7 +312,7 @@
       const prompt = document.getElementById('post-ai-prompt').value.trim();
       const variant = aiComposer.classList.contains('ai-variant');
       if (!prompt && !message.value.trim()) { status.textContent = 'Enter instructions or a message first.'; return; }
-      const instruction = variant ? 'Rewrite this Telegram post with different wording, preserving its meaning. Return only the post.\\n' + message.value + '\\nInstructions: ' + prompt : 'Write or rewrite a Telegram post. Return only the post.\\nInstructions: ' + prompt + '\\nExisting text: ' + message.value;
+      const instruction = variant ? 'Rewrite this Telegram post with different wording, preserving its meaning. Return only the post.\n' + message.value + '\nInstructions: ' + prompt : 'Write or rewrite a Telegram post. Return only the post.\nInstructions: ' + prompt + '\nExisting text: ' + message.value;
       aiComposer.disabled = true;
       status.textContent = 'Generating with AI…';
       try {
@@ -358,7 +362,7 @@
       resultBox.innerHTML = '';
       try {
         const data = await apiPost('/api/ai/generate', { prompt });
-        resultBox.innerHTML = `<article class="metric"><span>GENERATED DRAFT</span><p>${escapeHtml(data.result).replace(/\\n/g, '<br>')}</p><button type="button" class="quick-card" id="ai-copy"><strong>Copy result</strong></button></article>`;
+        resultBox.innerHTML = `<article class="metric"><span>GENERATED DRAFT</span><p>${escapeHtml(data.result).replace(/\n/g, '<br>')}</p><button type="button" class="quick-card" id="ai-copy"><strong>Copy result</strong></button></article>`;
         status.textContent = data.balance === null ? 'Generated · Owner account' : `Generated · ${data.tokenCost} tokens used · ${data.balance} remaining · ${data.quota.remaining}/${data.quota.dailyLimit} AI generations left today`;
       } catch (error) { status.textContent = error.message; }
       finally { generateButton.disabled = false; }
