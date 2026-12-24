@@ -183,7 +183,7 @@
       const previewWrap = document.getElementById('post-image-preview-wrap');
       const preview = document.getElementById('post-image-preview');
       if (!file) { if (previewWrap) previewWrap.hidden = true; return; }
-      if (!/^image\\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
         event.target.value = '';
         if (previewWrap) previewWrap.hidden = true;
         const status = document.getElementById('post-status');
@@ -240,7 +240,7 @@
       const imageInput = document.getElementById('post-image');
       const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
       if (imageFile) {
-        if (!/^image\\/(jpeg|png|webp)$/.test(imageFile.type) || imageFile.size > 8 * 1024 * 1024) throw new Error('Choose a JPG, PNG or WebP image smaller than 8 MB.');
+        if (!/^image\/(jpeg|png|webp)$/.test(imageFile.type) || imageFile.size > 8 * 1024 * 1024) throw new Error('Choose a JPG, PNG or WebP image smaller than 8 MB.');
         status.textContent = 'Uploading image to Telegram…';
         const imageData = await new Promise((resolve, reject) => {
           const reader = new FileReader();
