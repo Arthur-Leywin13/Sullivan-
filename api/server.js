@@ -5,6 +5,7 @@ const { TELEGRAM_TOKEN } = require('../config/env');
 const { User, ConnectedChannel, ScheduledPost } = require('../src/models');
 const { spendTokens, addTokens } = require('../lib/tokens');
 const { generateText } = require('../lib/ai/groq');
+const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 
 const PORT = Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001);
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
@@ -122,6 +123,7 @@ async function handleRequest(req, res) {
         return sendJson(res, 200, { ok: true, service: 'sullivan-miniapp-api' });
     }
     const isAiGeneration = req.method === 'POST' && url.pathname === '/api/ai/generate';
+    const isAiQuota = req.method === 'GET' && url.pathname === '/api/ai/quota';
     if (req.method !== 'GET' && !isAiGeneration) {
         return sendJson(res, 405, { error: 'method_not_allowed' });
     }
@@ -130,6 +132,10 @@ async function handleRequest(req, res) {
         const telegramUser = authenticate(req);
         const user = await getOrCreateTelegramUser(telegramUser);
         const ownerId = String(user.telegramId);
+
+        if (isAiQuota) {
+            return sendJson(res, 200, getQuotaSnapshot(ownerId, user.statusPlan));
+        }
 
         if (isAiGeneration) {
             checkAiRateLimit(ownerId);
@@ -141,23 +147,29 @@ async function handleRequest(req, res) {
             if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 6000) {
                 return sendJson(res, 400, { error: 'invalid_prompt' });
             }
-            const debit = await spendTokens(ownerId, tokenCost);
-            if (!debit.ok) {
-                return sendJson(res, 402, { error: debit.reason, balance: debit.balance ?? 0 });
-            }
+            const reservation = reserveGeneration(ownerId, user.statusPlan);
+            let debit;
             try {
+                debit = await spendTokens(ownerId, tokenCost);
+                if (!debit.ok) {
+                    reservation.release();
+                    return sendJson(res, 402, { error: debit.reason, balance: debit.balance ?? 0 });
+                }
                 const result = await generateText({
-                    prompt: body.prompt
+                    prompt: body.prompt,
+                    maxTokens: 500
                 });
                 return sendJson(res, 200, {
                     result: result.text,
                     model: result.model,
                     usage: result.usage,
                     tokenCost,
-                    balance: debit.owner ? null : debit.balance
+                    balance: debit.owner ? null : debit.balance,
+                    quota: getQuotaSnapshot(ownerId, user.statusPlan)
                 });
             } catch (error) {
-                if (!debit.owner) await addTokens(ownerId, tokenCost);
+                reservation.release();
+                if (debit?.ok && !debit.owner) await addTokens(ownerId, tokenCost);
                 throw error;
             }
         }
@@ -214,7 +226,7 @@ async function handleRequest(req, res) {
         const status = error.statusCode || (error.code === 'AI_NOT_CONFIGURED' ? 503 : 500);
         if (status === 500) console.error('Mini App API request failed:', error);
         return sendJson(res, status, {
-            error: error.code === 'AI_NOT_CONFIGURED' ? 'ai_not_configured' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status === 500 ? 'internal_error' : 'request_failed'
+            error: error.code === 'AI_NOT_CONFIGURED' ? 'ai_not_configured' : error.code === 'AI_USER_DAILY_LIMIT' ? 'ai_user_daily_limit' : error.code === 'AI_GLOBAL_DAILY_LIMIT' ? 'ai_global_daily_limit' : status === 401 ? 'unauthorized' : status === 429 ? 'rate_limited' : status === 500 ? 'internal_error' : 'request_failed'
         });
     }
 }
