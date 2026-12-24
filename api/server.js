@@ -10,7 +10,7 @@ const { spendTokens, addTokens } = require('../lib/tokens');
 const { generateText } = require('../lib/ai/groq');
 const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 const { getAnalytics } = require('../lib/analytics');
-const { listTokenPacks, createTokenInvoice } = require('../lib/stars-payments');
+const { listTokenPacks, TOKEN_PACKS, createTokenInvoice } = require('../lib/stars-payments');
 
 const PORT = Number(process.env.PORT || process.env.MINIAPP_API_PORT || 3001);
 const telegramApi = TELEGRAM_TOKEN ? new Bot(TELEGRAM_TOKEN).api : null;
@@ -207,7 +207,7 @@ async function handleRequest(req, res) {
 
         if (isTokenInvoice) {
             const body = await readJsonBody(req, 2000);
-            if (typeof body.packId !== 'string') return sendJson(res, 400, { error: 'invalid_token_pack' });
+            if (typeof body.packId !== 'string' || !TOKEN_PACKS[body.packId]) return sendJson(res, 400, { error: 'invalid_token_pack' });
             const invoice = await createTokenInvoice(ownerId, ownerId, body.packId);
             return sendJson(res, 201, { invoiceSent: true, pack: invoice.pack });
         }
