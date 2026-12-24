@@ -1,4 +1,6 @@
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 const { URL } = require('node:url');
 const { verifyTelegramInitData } = require('../lib/telegram-init-data');
 const { TELEGRAM_TOKEN } = require('../config/env');
@@ -10,6 +12,13 @@ const { reserveGeneration, getQuotaSnapshot } = require('../lib/ai/quotas');
 const PORT = Number(process.env.MINIAPP_API_PORT || process.env.PORT || 3001);
 const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
+const MINIAPP_DIR = path.join(__dirname, '..', 'miniapp');
+const STATIC_FILES = new Map([
+    ['/', ['index.html', 'text/html; charset=utf-8']],
+    ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+    ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+    ['/styles.css', ['styles.css', 'text/css; charset=utf-8']]
+]);
 const AI_REQUESTS_PER_MINUTE = 5;
 const AI_GLOBAL_REQUESTS_PER_MINUTE = 5;
 const aiRequests = new Map();
@@ -129,6 +138,23 @@ async function handleRequest(req, res) {
     }
 
     const url = new URL(req.url, 'http://localhost');
+    if (req.method === 'GET' && STATIC_FILES.has(url.pathname)) {
+        const [filename, contentType] = STATIC_FILES.get(url.pathname);
+        try {
+            const content = await fs.promises.readFile(path.join(MINIAPP_DIR, filename));
+            res.writeHead(200, {
+                'content-type': contentType,
+                'content-length': content.length,
+                'cache-control': 'no-cache',
+                'x-content-type-options': 'nosniff',
+                'content-security-policy': "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: https:"
+            });
+            return res.end(content);
+        } catch (error) {
+            console.error('Mini App static file could not be read:', error);
+            return sendJson(res, 500, { error: 'static_file_unavailable' });
+        }
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
         return sendJson(res, 200, { ok: true, service: 'sullivan-miniapp-api' });
     }
