@@ -275,10 +275,10 @@ async function handleRequest(req, res) {
             const isPng = image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
             const isWebp = image.toString('ascii', 0, 4) === 'RIFF' && image.toString('ascii', 8, 12) === 'WEBP';
             if ((body.mimeType === 'image/jpeg' && !isJpeg) || (body.mimeType === 'image/png' && !isPng) || (body.mimeType === 'image/webp' && !isWebp)) return sendJson(res, 400, { error: 'invalid_media' });
-            const uploadedMessage = await telegramApi.sendPhoto(ownerId, image, { caption: 'Sullivan Mini App image upload' });
+            const uploadedMessage = await telegramApi.sendPhoto({ chat_id: Number(ownerId), photo: image, caption: 'Sullivan Mini App image upload' });
             const photo = uploadedMessage.photo && uploadedMessage.photo[uploadedMessage.photo.length - 1];
             if (!photo || !photo.file_id) return sendJson(res, 502, { error: 'media_upload_failed' });
-            await telegramApi.deleteMessage(ownerId, uploadedMessage.message_id).catch((error) => console.warn('Could not remove temporary Mini App image upload message:', error.message));
+            await telegramApi.deleteMessage({ chat_id: Number(ownerId), message_id: uploadedMessage.message_id }).catch((error) => console.warn('Could not remove temporary Mini App image upload message:', error.message));
             return sendJson(res, 201, { fileId: photo.file_id });
         }
 
