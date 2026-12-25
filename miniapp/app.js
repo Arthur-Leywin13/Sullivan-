@@ -196,7 +196,7 @@
         const [channelResult, settingsResult] = await Promise.all([api('/api/channels'), api('/api/settings')]);
         const eligible = channelResult.channels.filter((channel) => channel.canPost);
         const preferredChannelId = settingsResult.settings.preferredChannelTelegramId;
-        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-ai-prompt">Generate a post with AI</label><textarea id="post-ai-prompt" rows="3" maxlength="3000" placeholder="Describe the post you want to generate…"></textarea><button type="button" class="action-button" id="post-ai-generate">✦ Generate with AI</button><p class="notice" id="post-ai-status">Review the generated text before publishing.</p><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local" required><button class="action-button" type="submit">Schedule post</button><p class="notice" id="post-status">Your text and optional image will be published automatically at the selected time.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
+        const form = eligible.length ? `<section class="metric post-composer"><p class="eyebrow">PUBLISHING</p><h2>Schedule a post</h2><form id="schedule-form" data-timezone="${escapeHtml(settingsResult.settings.timeZone)}"><label for="post-channel">Destination channel</label><select id="post-channel" required>${eligible.map((channel) => `<option value="${escapeHtml(channel.telegramChatId)}" ${String(preferredChannelId || '') === String(channel.telegramChatId) ? 'selected' : ''}>${escapeHtml(channel.name)}</option>`).join('')}</select><label for="post-ai-prompt">Generate a post with AI</label><textarea id="post-ai-prompt" rows="3" maxlength="3000" placeholder="Describe the post you want to generate…"></textarea><button type="button" class="action-button" id="post-ai-generate">✦ Generate with AI</button><p class="notice" id="post-ai-status">Review the generated text before publishing.</p><label for="post-text">Message</label><textarea id="post-text" rows="5" maxlength="4000" required placeholder="Write your Telegram post…"></textarea><label for="post-image">Image (optional)</label><input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="notice">Add a JPG, PNG or WebP image (maximum 8 MB).</small><div id="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Selected post image" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"></div><label for="post-time">Publication date and time (${escapeHtml(settingsResult.settings.timeZone)})</label><input id="post-time" type="datetime-local"><div class="post-actions"><button class="action-button" type="submit" name="postAction" value="schedule">Schedule post</button><button class="action-button" type="submit" id="post-now">Post now</button></div><p class="notice" id="post-status">Choose “Post now” to publish immediately, or schedule it for later.</p></form></section>` : '<div class="empty">Connect a channel and give Sullivan permission to post before scheduling content.</div>';
         const list = items.length ? '<div class="data-list">' + items.map((item) =>
           `<article class="data-row"><div><strong>Post #${escapeHtml(item.id)}</strong><div class="notice">Channel ${escapeHtml(item.channelTelegramId)} · ${escapeHtml(new Date(item.scheduledAt).toLocaleString())}</div></div><span>${escapeHtml(item.status)}</span></article>`).join('') + '</div>' : '<div class="empty">No scheduled posts yet.</div>';
         content.innerHTML = form + '<div class="section-heading"><div><p class="eyebrow">CONTENT QUEUE</p><h2>Scheduled posts</h2></div></div>' + list;
@@ -316,10 +316,16 @@
     if (event.target.id !== 'schedule-form') return;
     event.preventDefault();
     const status = document.getElementById('post-status');
-    const button = event.target.querySelector('button[type="submit"]');
-    let scheduledAt;
-    try { scheduledAt = zonedLocalDateTimeToUtc(document.getElementById('post-time').value, event.target.dataset.timezone || 'UTC'); }
-    catch (error) { status.textContent = error.message; return; }
+    const button = event.submitter || event.target.querySelector('button[type="submit"]');
+    const publishNow = event.submitter?.id === 'post-now';
+    let scheduledAt = null;
+    if (!publishNow) {
+      try {
+        const rawDate = document.getElementById('post-time').value;
+        if (!rawDate) throw new Error('Choose a publication date and time.');
+        scheduledAt = zonedLocalDateTimeToUtc(rawDate, event.target.dataset.timezone || 'UTC');
+      } catch (error) { status.textContent = error.message; return; }
+    }
     button.disabled = true;
     status.textContent = 'Preparing your post…';
     try {
@@ -339,13 +345,15 @@
         mediaFileId = uploaded.fileId;
       }
       status.textContent = 'Saving scheduled post…';
+      if (!publishNow && !scheduledAt) throw new Error('Choose a publication date and time.');
       await apiPost('/api/posts', {
         channelTelegramId: document.getElementById('post-channel').value,
         text: document.getElementById('post-text').value,
-        scheduledAt: scheduledAt.toISOString(),
-        mediaFileId
+        scheduledAt: publishNow ? new Date().toISOString() : scheduledAt.toISOString(),
+        mediaFileId,
+        publishNow
       });
-      status.textContent = 'Post scheduled successfully.';
+      status.textContent = publishNow ? 'Post published successfully.' : 'Post scheduled successfully.';
       await showView('posts');
     } catch (error) {
       status.textContent = error.message;
