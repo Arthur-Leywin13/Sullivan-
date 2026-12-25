@@ -345,7 +345,6 @@
         mediaFileId = uploaded.fileId;
       }
       status.textContent = 'Saving scheduled post…';
-      const publishNow = event.submitter?.id === 'post-now';
       if (!publishNow && !scheduledAt) throw new Error('Choose a publication date and time.');
       await apiPost('/api/posts', {
         channelTelegramId: document.getElementById('post-channel').value,
