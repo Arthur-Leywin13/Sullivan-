@@ -18,10 +18,17 @@ const ALLOWED_ORIGIN = process.env.MINIAPP_ORIGIN || null;
 const MAX_LIST_ITEMS = 100;
 const MINIAPP_DIR = path.join(__dirname, '..', 'miniapp');
 const STATIC_FILES = new Map([
+    // Serve the Mini App both at the domain root and at the /miniapp/ URL
+    // configured in Telegram. Relative CSS/JS assets must work at either path.
     ['/', ['index.html', 'text/html; charset=utf-8']],
     ['/index.html', ['index.html', 'text/html; charset=utf-8']],
     ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
-    ['/styles.css', ['styles.css', 'text/css; charset=utf-8']]
+    ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+    ['/miniapp', ['index.html', 'text/html; charset=utf-8']],
+    ['/miniapp/', ['index.html', 'text/html; charset=utf-8']],
+    ['/miniapp/index.html', ['index.html', 'text/html; charset=utf-8']],
+    ['/miniapp/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+    ['/miniapp/styles.css', ['styles.css', 'text/css; charset=utf-8']]
 ]);
 const AI_REQUESTS_PER_MINUTE = 5;
 const AI_GLOBAL_REQUESTS_PER_MINUTE = 5;
