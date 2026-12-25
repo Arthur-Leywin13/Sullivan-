@@ -298,6 +298,26 @@ async function handleRequest(req, res) {
             const messageBuilder = new RichMessageBuilder();
             if (body.mediaFileId) messageBuilder.photo({ type: 'photo', media: body.mediaFileId });
             const richMessage = messageBuilder.paragraph(text).build();
+            if (body.publishNow === true) {
+                const post = await ScheduledPost.create({
+                    ownerTelegramId: ownerId,
+                    channelTelegramId,
+                    richMessage: JSON.stringify(richMessage),
+                    scheduledAt: new Date(),
+                    status: 'processing'
+                });
+                try {
+                    await telegramApi.sendRichMessage({
+                        chat_id: Number(channelTelegramId),
+                        rich_message: richMessage
+                    });
+                    await post.update({ status: 'sent' });
+                    return sendJson(res, 201, { post: { id: post.id, channelTelegramId, scheduledAt: post.scheduledAt, status: post.status } });
+                } catch (error) {
+                    await post.update({ status: 'failed' }).catch(() => {});
+                    throw error;
+                }
+            }
             const post = await ScheduledPost.create({
                 ownerTelegramId: ownerId,
                 channelTelegramId,
