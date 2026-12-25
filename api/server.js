@@ -286,8 +286,9 @@ async function handleRequest(req, res) {
             const body = await readJsonBody(req, 12000);
             const text = typeof body.text === 'string' ? body.text.trim() : '';
             const channelTelegramId = typeof body.channelTelegramId === 'string' ? body.channelTelegramId : String(body.channelTelegramId || '');
-            const scheduledAt = new Date(body.scheduledAt);
-            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 60_000) {
+            const publishNow = body.publishNow === true;
+            const scheduledAt = publishNow ? new Date() : new Date(body.scheduledAt);
+            if (!text || text.length > 4000 || !channelTelegramId || !Number.isFinite(scheduledAt.getTime()) || (!publishNow && scheduledAt.getTime() < Date.now() + 60_000)) {
                 return sendJson(res, 400, { error: 'invalid_post' });
             }
             const channel = await ConnectedChannel.findOne({
@@ -298,7 +299,7 @@ async function handleRequest(req, res) {
             const messageBuilder = new RichMessageBuilder();
             if (body.mediaFileId) messageBuilder.photo({ type: 'photo', media: body.mediaFileId });
             const richMessage = messageBuilder.paragraph(text).build();
-            if (body.publishNow === true) {
+            if (publishNow) {
                 const post = await ScheduledPost.create({
                     ownerTelegramId: ownerId,
                     channelTelegramId,
