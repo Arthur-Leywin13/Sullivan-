@@ -43,7 +43,8 @@
     const original = originalText.get(node);
     const value = original.trim();
     const dictionary = translations[currentLanguage] || {};
-    node.nodeValue = dictionary[value] ? original.replace(value, dictionary[value]) : original;
+    const translated = dictionary[value] ? original.replace(value, dictionary[value]) : original;
+    if (node.nodeValue !== translated) node.nodeValue = translated;
   }
 
   function applyLanguage() {
@@ -58,7 +59,6 @@
 
   const languageObserver = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === 'characterData') translateNode(record.target);
       for (const node of record.addedNodes || []) {
         if (node.nodeType === Node.TEXT_NODE) translateNode(node);
         else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -68,7 +68,7 @@
       }
     }
   });
-  languageObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  languageObserver.observe(document.body, { childList: true, subtree: true });
 
   async function api(path) {
     await waitForTelegramInitData();
